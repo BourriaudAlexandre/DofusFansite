@@ -1,5 +1,5 @@
 // Récolte : liste des ressources, calcul de trajets, carte du monde et vue de carte.
-import { DB, esc, fmt, itemLink, jobName, zoneName } from "./data.js";
+import { DB, esc, fmt, itemLink, itemIcon, jobIcon, jobName, zoneName } from "./data.js";
 
 const areaOf = (sa) => DB.world.sa[sa]?.a;
 const superOf = (sa) => DB.world.a[areaOf(sa)]?.sua;
@@ -11,15 +11,16 @@ export function renderResources(el) {
     if (!byJob.has(r.j)) byJob.set(r.j, []);
     byJob.get(r.j).push([io, r]);
   }
-  const blocks = [...byJob.entries()].sort((a, b) => jobName(a[0]).localeCompare(jobName(b[0]))).map(([j, list]) => `
-    <div class="panel"><h2>${esc(jobName(j))}</h2><div class="cards">
+  const label = (j) => (DB.jobs[j] ? jobName(j) : "Divers");
+  const blocks = [...byJob.entries()].sort((a, b) => (DB.jobs[a[0]] ? 0 : 1) - (DB.jobs[b[0]] ? 0 : 1) || label(a[0]).localeCompare(label(b[0]))).map(([j, list]) => `
+    <div class="panel job-panel"><h2 class="job-title">${jobIcon(j, "lg")}<span>${esc(label(j))}<small>${list.length} ressource${list.length > 1 ? "s" : ""}</small></span></h2><div class="cards res-cards">
     ${list.sort((a, b) => (DB.item.get(a[1].i)?.l ?? 0) - (DB.item.get(b[1].i)?.l ?? 0)).map(([io, r]) => `
-      <a class="card" href="#/ressource/${io}"><div class="t">${esc(r.n)}</div>
-      <div class="s">${fmt(r.total)} ressources sur ${fmt(r.maps)} cartes · donne ${esc(DB.item.get(r.i)?.n ?? "?")}</div></a>`).join("")}
+      <a class="card res-card" href="#/ressource/${io}">${itemIcon(r.i, "lg")}<div><div class="t">${esc(r.n)}</div>
+      <div class="s">niv. ${DB.item.get(r.i)?.l ?? "?"} · ${fmt(r.total)} sur ${fmt(r.maps)} cartes</div></div></a>`).join("")}
     </div></div>`).join("");
-  el.innerHTML = `<h1>Récolte</h1>
+  el.innerHTML = `<div class="page-head res-hero"><div class="res-hero-art" aria-hidden="true">${[303, 289, 312, 421, 1336].map((i) => itemIcon(i)).join("")}</div><h1>Récolte</h1>
     <p class="muted">Choisissez une ressource : le Grimoire calcule les trajets les plus rentables, à partir de la position
-    exacte de chaque ressource sur les cartes officielles de Dofus Retro.</p>${blocks}`;
+    exacte de chaque ressource sur les cartes officielles de Dofus Retro.</p></div>${blocks}`;
 }
 
 // --- Calcul des trajets -------------------------------------------------------
@@ -109,9 +110,9 @@ export function renderResource(el, io, params) {
 
   el.innerHTML = `
     <p><a href="#/ressources">← Récolte</a></p>
-    <h1>${esc(r.n)}</h1>
-    <p>${esc(r.sk || "Récolter")} · métier <b>${esc(jobName(r.j))}</b>
-     · donne ${itemLink(r.i)} · <b>${fmt(r.total)}</b> emplacements sur <b>${fmt(r.maps)}</b> cartes</p>
+    <div class="item-head">${itemIcon(r.i, "xl")}<div><h1>${esc(r.n)}</h1>
+    <p class="job-line">${jobIcon(r.j)}${esc(r.sk || "Récolter")} · métier <b>${esc(jobName(r.j))}</b>
+     · donne ${itemLink(r.i)} · <b>${fmt(r.total)}</b> emplacements sur <b>${fmt(r.maps)}</b> cartes</p></div></div>
     <div class="toolbar">
       <label>Cartes par trajet <select id="opt-n">${[5, 10, 15, 20, 30, 40].map((v) => `<option ${v === maxMaps ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label>Écart max entre deux cartes <select id="opt-gap">${[1, 2, 3, 4, 6, 8].map((v) => `<option ${v === maxGap ? "selected" : ""} value="${v}">${v} carte${v > 1 ? "s" : ""}</option>`).join("")}</select></label>

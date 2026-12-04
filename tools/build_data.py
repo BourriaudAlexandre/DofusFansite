@@ -111,7 +111,15 @@ def main(raw, out):
             item_set[str(iid)] = int(sid)
 
     # Métiers & compétences
-    jobs = {k: {"n": v["n"]} for k, v in J.items() if k != "1"}
+    icons = os.path.join(out, "icons")
+    has_icon = lambda name: os.path.exists(os.path.join(icons, name + ".webp"))
+    jobs = {}
+    for k, v in J.items():
+        if k == "1":
+            continue
+        jobs[k] = {"n": v["n"]}
+        if v.get("g", -1) > 0 and has_icon(f"job_{v['g']}"):
+            jobs[k]["g"] = v["g"]
     craft_skill = {}  # itemId -> skillId
     for sid, s in SK.items():
         for iid in s.get("cl", []):
@@ -163,7 +171,8 @@ def main(raw, out):
             o["e"] = {"cc": e[0], "pa": e[1], "pmin": e[2], "pmax": e[3], "tcc": e[4], "tec": e[5]}
         if iid in item_set:
             o["s"] = item_set[iid]
-        if it.get("g") is not None:
+        # Icône rendue depuis clips/items/<type>/<gfx>.swf (tools/client/swf2svg.py)
+        if it.get("g") is not None and has_icon(f"{it['t']}_{it['g']}"):
             o["g"] = it["g"]
         items.append(o)
     items.sort(key=lambda o: o["id"])

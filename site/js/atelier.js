@@ -1,5 +1,5 @@
 // Atelier : liste d'objets à fabriquer, inventaire des ressources et bilan.
-import { DB, esc, fmt, itemLink, jobName, craftLevel, typeName, toast } from "./data.js";
+import { DB, esc, fmt, itemLink, jobIcon, jobName, craftLevel, typeName, toast } from "./data.js";
 
 const KEY = "grimoire-retro-atelier-v1";
 
@@ -82,7 +82,7 @@ export function renderAtelier(el) {
     return `<tr>
       <td>${itemLink(id)} <span class="badge accent">${esc(typeName(it?.t))}</span></td>
       <td class="lvl">niv. ${it?.l ?? "?"}</td>
-      <td>${esc(jobName(r?.j))} <small>(niv. ${craftLevel(r?.i.length || 0)})</small></td>
+      <td class="job-line">${jobIcon(r?.j, "sm")}${esc(jobName(r?.j))} <small>(niv. ${craftLevel(r?.i.length || 0)})</small></td>
       <td class="num"><input type="number" min="0" value="${state.items[id]}" data-qty="${id}"></td>
       <td class="num"><button class="small danger" data-del="${id}" title="Retirer">✕</button></td>
     </tr>`;

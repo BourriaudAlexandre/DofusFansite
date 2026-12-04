@@ -18,3 +18,11 @@ officiel Dofus Retro, téléchargé depuis le CDN du launcher Ankama (cytrus).
 
 Une cinquantaine de sprites (surtout ceux des classes jouables utilisés par des
 invocations) ne se rendent pas : le site affiche alors une vignette « ? ».
+
+## Icônes des objets et des métiers
+
+`icons.py` + `swf2svg.py` + `render_icons.js` produisent `site/data/icons/` (voir l'aide
+de `icons.py`). Les icônes du client sont des dessins vectoriels Flash : `swf2svg.py` les
+convertit directement en SVG (formes, dégradés, images intégrées, symboles, masques), puis
+Chromium les rend en WebP 80 px par planches de 200. Les métiers sont nommés d'après leur
+champ `g` dans `jobs.swf` (`job_<g>.webp`).

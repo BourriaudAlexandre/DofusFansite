@@ -1,6 +1,6 @@
 // Grimoire Retro : routeur et pages de l'encyclopédie.
 import { DB, loadAll, CATEGORIES, EQUIP_CATS, typeName, typeCat, jobName, craftLevel,
-  norm, esc, fmt, itemLink, monsterLink, sprite } from "./data.js";
+  norm, esc, fmt, itemLink, itemIcon, jobIcon, monsterLink, sprite } from "./data.js";
 import { renderAtelier, addToAtelier, updateBadge, state as atelier } from "./atelier.js";
 import { renderResources, renderResource } from "./harvest.js";
 
@@ -12,9 +12,9 @@ const PAGE = 60;
 let searchIndex = [];
 function buildSearch() {
   searchIndex = [
-    ...DB.items.map((it) => ({ k: norm(it.n), h: `#/objet/${it.id}`, n: it.n, s: `${typeName(it.t)} · niv. ${it.l}` })),
-    ...DB.monsters.filter((m) => !m.h).map((m) => ({ k: norm(m.n), h: `#/monstre/${m.id}`, n: m.n, s: "Monstre" })),
-    ...Object.entries(DB.resources).filter(([, r]) => r.maps).map(([io, r]) => ({ k: norm(r.n), h: `#/ressource/${io}`, n: r.n, s: "Récolte" })),
+    ...DB.items.map((it) => ({ k: norm(it.n), h: `#/objet/${it.id}`, n: it.n, s: `${typeName(it.t)} · niv. ${it.l}`, ic: () => itemIcon(it.id) })),
+    ...DB.monsters.filter((m) => !m.h).map((m) => ({ k: norm(m.n), h: `#/monstre/${m.id}`, n: m.n, s: "Monstre", ic: () => sprite(m.id, "xs") })),
+    ...Object.entries(DB.resources).filter(([, r]) => r.maps).map(([io, r]) => ({ k: norm(r.n), h: `#/ressource/${io}`, n: r.n, s: "Récolte", ic: () => itemIcon(r.i) })),
   ];
 }
 function setupSearch() {
@@ -28,7 +28,7 @@ function setupSearch() {
       .sort((a, b) => (a.k.startsWith(q) ? 0 : 1) - (b.k.startsWith(q) ? 0 : 1) || a.k.length - b.k.length)
       .slice(0, 25);
     sel = 0;
-    box.innerHTML = results.map((r, i) => `<a href="${r.h}" class="${i === sel ? "sel" : ""}"><span>${esc(r.n)}</span><small>${esc(r.s)}</small></a>`).join("") || `<div class="empty">Aucun résultat</div>`;
+    box.innerHTML = results.map((r, i) => `<a href="${r.h}" class="${i === sel ? "sel" : ""}">${r.ic()}<span>${esc(r.n)}</span><small>${esc(r.s)}</small></a>`).join("") || `<div class="empty">Aucun résultat</div>`;
     box.hidden = false;
   };
   input.addEventListener("input", show);
@@ -61,7 +61,7 @@ function recipeBlock(id) {
   const r = DB.recipes[id];
   if (!r) return "";
   return `<div class="panel"><h2>Recette</h2>
-    <p class="muted">${esc(jobName(r.j))} · niveau de métier ${craftLevel(r.i.length)} minimum (${r.i.length} ingrédient${r.i.length > 1 ? "s" : ""})</p>
+    <p class="muted job-line">${jobIcon(r.j)}${esc(jobName(r.j))} · niveau de métier ${craftLevel(r.i.length)} minimum (${r.i.length} ingrédient${r.i.length > 1 ? "s" : ""})</p>
     ${r.i.map(([ing, q]) => `<div class="recipe-row"><span class="qty">${q}×</span> ${itemLink(ing)}
       <small class="muted">${esc(typeName(DB.item.get(ing)?.t))}</small>
       ${DB.harvestOf.get(ing) ? DB.harvestOf.get(ing).map((io) => `<a class="badge green" href="#/ressource/${io}">récolte</a>`).join(" ") : ""}
@@ -96,6 +96,20 @@ const ICONS = {
   arrow: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
 };
+// Illustrations tirées des icônes du client Retro (data/icons/<type>_<gfx>.webp)
+export const ART = {
+  objets: "9_47",       // Gelano
+  recettes: "job_11",   // métier de forgeron
+  monstres: null,       // sprite du Bouftou
+  panoplies: "17_44",   // Cape Bouffante
+  recolte: "38_17",     // Bois de Frêne
+  atelier: "job_34",    // Bricoleur
+};
+const art = (k, cls = "") => k === "monstres"
+  ? `<img class="art ${cls}" src="data/sprites/1566.webp" alt="" decoding="async">`
+  : `<img class="art ${cls}" src="data/icons/${ART[k]}.webp" alt="" decoding="async">`;
+const CAT_ART = { chapeaux: 2411, capes: 2414, amulettes: 2425, anneaux: 2469, ceintures: 2428, bottes: 2422,
+  armes: 2416, boucliers: 6986, familiers: 7708, dofus: 737, ressources: 384, consommables: 548, autres: 679 };
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
 
 // Compteurs animés de la page d'accueil (présentation uniquement).
@@ -121,11 +135,12 @@ function home() {
   const nSets = Object.keys(DB.sets).length;
   const nAtelier = Object.keys(atelier.items).length;
   const kpi = (h, v, k) => `<a class="kpi" href="${h}"><span class="v" data-count="${v}">${fmt(v)}</span><span class="k">${k}</span></a>`;
-  const tile = (cls, h, t, s, n) => `<a class="tile ${cls}" href="${h}"><span class="ico">${icon(cls)}</span>
+  const tile = (cls, h, t, s, n) => `<a class="tile ${cls}" href="${h}"><span class="ico art-ico">${art(cls)}</span>
     <span class="body"><span class="t">${t}<span class="arrow">→</span></span><span class="s">${s}</span></span><span class="n">${n}</span></a>`;
   app.innerHTML = `
     <section class="hero">
       <div class="orb"></div>
+      <div class="hero-dofus" aria-hidden="true">${["23_1", "23_2", "23_3", "23_6", "23_4"].map((g, i) => `<img src="data/icons/${g}.webp" alt="" style="--i:${i}">`).join("")}</div>
       <span class="eyebrow"><i>1.29</i> Encyclopédie &amp; outils Dofus Retro</span>
       <h1>Tout le savoir de <span class="grad-text">Dofus Retro</span>, au bout des doigts.</h1>
       <p class="lead">Objets, recettes, monstres, panoplies et trajets de récolte optimisés, extraits directement des fichiers officiels du client Retro.</p>
@@ -150,7 +165,7 @@ function home() {
       ${tile("atelier", "#/atelier", "Atelier", "Listez vos crafts, cochez vos ressources, obtenez le bilan.", nAtelier ? `${nAtelier} objet${nAtelier > 1 ? "s" : ""} en cours` : "Vide pour l'instant")}
     </div>
     <div class="section-title"><h2>Équipements par catégorie</h2></div>
-    <div class="chips home-cats">${CATEGORIES.map((c) => `<a class="chip" href="#/objets/${c.k}">${c.n}</a>`).join("")}</div>`;
+    <div class="chips home-cats">${CATEGORIES.map((c) => `<a class="chip cat-chip" href="#/objets/${c.k}">${itemIcon(CAT_ART[c.k])}${c.n}</a>`).join("")}</div>`;
   countUp(app);
 }
 
@@ -180,7 +195,7 @@ function items(cat, params) {
     <div class="panel flush"><table>
       <thead><tr><th>Nom</th><th>Type</th><th class="num">Niveau</th><th>Recette</th></tr></thead>
       <tbody>${slice.map((it) => `<tr><td>${itemLink(it.id)}</td><td><small>${esc(typeName(it.t))}</small></td><td class="num lvl">${it.l}</td>
-        <td>${DB.recipes[it.id] ? `<span class="badge gold">${esc(jobName(DB.recipes[it.id].j))}</span>` : ""}</td></tr>`).join("")}</tbody>
+        <td>${DB.recipes[it.id] ? `<span class="badge gold job-badge">${jobIcon(DB.recipes[it.id].j, "sm")}${esc(jobName(DB.recipes[it.id].j))}</span>` : ""}</td></tr>`).join("")}</tbody>
     </table>${slice.length ? "" : `<p class="empty">Aucun objet.</p>`}</div>
     ${pager(list.length, page, base)}`;
   app.querySelector("#f").addEventListener("submit", (e) => {
@@ -200,17 +215,17 @@ function item(id) {
   const cat = typeCat(it.t);
   app.innerHTML = `
     <a class="back" href="#/objets/${CATEGORIES.find((c) => c.c.includes(cat))?.k ?? ""}">← ${esc(typeName(it.t))}</a>
-    <h1>${esc(it.n)}</h1>
+    <div class="item-head">${itemIcon(it.id, "xl")}<div><h1>${esc(it.n)}</h1>
     <p class="badges"><span class="badge accent">${esc(typeName(it.t))}</span> <span class="badge">Niveau ${it.l}</span>
       ${it.w ? `<span class="badge">${it.w} pods</span>` : ""} ${it.p ? `<span class="badge">prix PNJ ${fmt(it.p)} k</span>` : ""}
-      ${set ? `<a class="badge green" href="#/panoplie/${it.s}">${esc(set.n)}</a>` : ""}</p>
+      ${set ? `<a class="badge green" href="#/panoplie/${it.s}">${esc(set.n)}</a>` : ""}</p></div></div>
     ${it.d ? `<p class="desc">${esc(it.d)}</p>` : ""}
     <div class="grid2">
       <div>
         ${it.fx || it.e ? `<div class="panel"><h2>${EQUIP_CATS.has(cat) ? "Caractéristiques" : "Effets"}</h2>${fxList(it.fx)}
           ${it.e ? `<p class="muted">${it.e.pa} PA · portée ${it.e.pmin}${it.e.pmax !== it.e.pmin ? " à " + it.e.pmax : ""}${it.e.tcc ? ` · CC 1/${it.e.tcc} (+${it.e.cc})` : ""}${it.e.tec ? ` · EC 1/${it.e.tec}` : ""}</p>` : ""}</div>` : ""}
         ${it.c ? `<div class="panel"><h2>Conditions</h2><p>${esc(it.c)}</p></div>` : ""}
-        ${harvest.length ? `<div class="panel"><h2>Récolte</h2>${harvest.map((io) => `<p><a href="#/ressource/${io}">${esc(DB.resources[io].n)}</a> — ${esc(jobName(DB.resources[io].j))}, ${fmt(DB.resources[io].total)} emplacements sur ${fmt(DB.resources[io].maps)} cartes. <a href="#/ressource/${io}">Voir les trajets →</a></p>`).join("")}</div>` : ""}
+        ${harvest.length ? `<div class="panel"><h2>Récolte</h2>${harvest.map((io) => `<p class="job-line">${jobIcon(DB.resources[io].j)}<a href="#/ressource/${io}">${esc(DB.resources[io].n)}</a> — ${esc(jobName(DB.resources[io].j))}, ${fmt(DB.resources[io].total)} emplacements sur ${fmt(DB.resources[io].maps)} cartes. <a href="#/ressource/${io}">Voir les trajets →</a></p>`).join("")}</div>` : ""}
         ${drops.length ? `<div class="panel"><h2>Lâché par</h2><table><thead><tr><th>Monstre</th><th class="num">Taux</th></tr></thead><tbody>
           ${drops.sort((a, b) => (b.p ?? 0) - (a.p ?? 0)).map((d) => `<tr><td><div class="mon-cell">${sprite(d.m)}<span>${monsterLink(d.m)} <small class="lvl">${lvlRange(d.m)}</small></span></div></td><td class="num">${rate(d)}</td></tr>`).join("")}</tbody></table>
           <p class="muted"><small>Taux de drop : ${esc(DB.drops?.source ?? "import")}</small></p></div>` : ""}
@@ -239,12 +254,12 @@ function recipes(params) {
   const slice = list.slice((page - 1) * PAGE, page * PAGE);
   app.innerHTML = `
     <div class="page-head"><h1>Recettes</h1><p class="lead">${fmt(list.length)} recette${list.length > 1 ? "s" : ""}${job ? ` de ${esc(jobName(Number(job)))}` : ""} · ajoutez-les à l'atelier pour calculer vos besoins.</p></div>
-    <div class="chips"><a class="chip ${!job ? "on" : ""}" href="#/recettes">Tous les métiers</a>${jobsWith.map((j) => `<a class="chip ${String(j) === job ? "on" : ""}" href="#/recettes?job=${j}">${esc(jobName(j))}</a>`).join("")}</div>
+    <div class="chips"><a class="chip ${!job ? "on" : ""}" href="#/recettes">Tous les métiers</a>${jobsWith.map((j) => `<a class="chip job-chip ${String(j) === job ? "on" : ""}" href="#/recettes?job=${j}">${jobIcon(j)}${esc(jobName(j))}</a>`).join("")}</div>
     <form class="toolbar" id="f"><input type="search" name="q" placeholder="Filtrer par nom…" value="${esc(params.get("q") || "")}"><button class="primary">Filtrer</button></form>
     <div class="panel flush"><table class="stack recipes-table">
       <thead><tr><th>Objet</th><th class="num">Niv.</th><th>Métier</th><th>Ingrédients</th><th></th></tr></thead>
       <tbody>${slice.map(({ it, r }) => `<tr><td class="c-name">${itemLink(it.id)}<br><small class="muted">${esc(typeName(it.t))}</small></td><td class="num lvl c-lvl">${it.l}</td>
-        <td class="c-job"><small>${esc(jobName(r.j))}<span class="sep"> · </span><br>niv. ${craftLevel(r.i.length)}</small></td>
+        <td class="c-job"><small class="job-line">${jobIcon(r.j, "sm")}${esc(jobName(r.j))}<span class="sep"> · </span><br>niv. ${craftLevel(r.i.length)}</small></td>
         <td class="c-ing"><small>${r.i.map(([i, n]) => `${n}× ${itemLink(i)}`).join(", ")}</small></td>
         <td class="c-act"><button class="small" data-add="${it.id}" title="Ajouter à l'atelier">+ atelier</button></td></tr>`).join("")}</tbody>
     </table></div>
@@ -329,7 +344,7 @@ function sets(params) {
     .filter((s) => !q || norm(s.n).includes(q)).sort((a, b) => a.l - b.l);
   app.innerHTML = `<div class="page-head"><h1>Panoplies</h1><p class="lead">${list.length} panoplie${list.length > 1 ? "s" : ""} · triées par niveau.</p></div>
     <form class="toolbar" id="f"><input type="search" name="q" placeholder="Filtrer…" value="${esc(params.get("q") || "")}"><button class="primary">Filtrer</button></form>
-    <div class="cards">${list.map((s) => `<a class="card" href="#/panoplie/${s.id}"><div class="t">${esc(s.n)}</div><div class="s">niveau ${s.l} · ${s.i.length} objets</div></a>`).join("")}</div>
+    <div class="cards">${list.map((s) => `<a class="card set-card" href="#/panoplie/${s.id}"><div class="set-icons">${s.i.slice(0, 4).map((i) => itemIcon(i)).join("")}</div><div class="t">${esc(s.n)}</div><div class="s">niveau ${s.l} · ${s.i.length} objets</div></a>`).join("")}</div>
     ${list.length ? "" : `<p class="empty">Aucune panoplie.</p>`}`;
   app.querySelector("#f").addEventListener("submit", (e) => { e.preventDefault(); location.hash = `#/panoplies?q=${encodeURIComponent(new FormData(e.target).get("q"))}`; });
 }
@@ -358,7 +373,7 @@ function set(id) {
     <h2>Objets</h2>
     <div class="cards">${s.i.map((iid) => {
       const it = DB.item.get(iid);
-      if (it) return `<div class="panel"><h3>${itemLink(it.id)}</h3><p class="muted">${esc(typeName(it.t))} · niveau ${it.l}</p>${fxList(it.fx)}</div>`;
+      if (it) return `<div class="panel"><h3 class="big-link">${itemLink(it.id)}</h3><p class="muted">${esc(typeName(it.t))} · niveau ${it.l}</p>${fxList(it.fx)}</div>`;
       const o = DB.setbonus?.sets?.[id]?.o?.find((x) => x.id === iid);
       return o ? `<div class="panel"><h3>${esc(o.n)}</h3><p class="muted">${esc(o.t)} · niveau ${o.l}</p>${fxList(o.fx)}</div>` : "";
     }).join("")}</div>`;

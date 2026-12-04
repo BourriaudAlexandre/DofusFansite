@@ -630,3 +630,68 @@ table.compact th { letter-spacing: .04em; font-size: .68rem; }
 .bonus-step { border-top: 3px solid var(--accent); }
 .bonus-nb { font-weight: 700; font-size: .85rem; letter-spacing: .04em; text-transform: uppercase; color: var(--accent2); margin-bottom: 6px; }
 .small { font-size: .85rem; }
+
+/* ===== Icônes du jeu (client Retro) ===== */
+.ico-it, .ico-job { display: inline-block; flex: none; object-fit: contain; vertical-align: middle; }
+.ico-it { width: 26px; height: 26px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+.ico-it.none { background: radial-gradient(circle, rgba(148, 163, 184, .18) 0 45%, transparent 47%); }
+.ico-it.lg { width: 44px; height: 44px; }
+.ico-it.xl { width: 84px; height: 84px; }
+.ico-job { width: 22px; height: 22px; }
+.ico-job.sm { width: 18px; height: 18px; }
+.ico-job.lg { width: 40px; height: 40px; }
+a.ilink { display: inline-flex; align-items: center; gap: .4rem; vertical-align: middle; }
+a.ilink .ico-it { transition: transform .25s var(--ease); }
+a.ilink:hover .ico-it { transform: scale(1.15) rotate(-4deg); }
+.job-line { display: inline-flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+p.job-line { display: flex; }
+.job-chip, .cat-chip { display: inline-flex; align-items: center; gap: .35rem; }
+.cat-chip .ico-it { width: 22px; height: 22px; }
+.job-badge { display: inline-flex; align-items: center; gap: .25rem; }
+.big-link a.ilink .ico-it { width: 40px; height: 40px; }
+
+/* Menu */
+nav a { display: inline-flex; align-items: center; gap: .4rem; }
+nav a img { width: 22px; height: 22px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); transition: transform .3s var(--ease); }
+nav a:hover img, nav a.active img { transform: scale(1.2) rotate(-6deg); }
+.brand .logo { background: radial-gradient(circle at 35% 30%, rgba(52, 211, 153, .35), rgba(15, 23, 42, .9)); box-shadow: 0 6px 18px -4px rgba(52, 211, 153, .6); }
+.brand .logo img { width: 24px; height: 24px; object-fit: contain; }
+
+/* Recherche */
+.dropdown a { justify-content: flex-start; }
+.dropdown a span { flex: 1; }
+.dropdown a .ico-it, .dropdown a .sprite { width: 28px; height: 28px; object-fit: contain; }
+
+/* Accueil */
+.tile .art-ico { width: 64px; height: 64px; background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--c1) 45%, transparent), color-mix(in srgb, var(--c2) 18%, transparent) 70%); border-radius: 18px; }
+.tile .art { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5)); }
+.hero-dofus { position: absolute; right: 4%; top: 50%; transform: translateY(-50%); width: min(34%, 360px); aspect-ratio: 1; pointer-events: none; }
+.hero-dofus img {
+  position: absolute; width: 30%; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .55));
+  left: calc(50% + 38% * cos(var(--i) * 72deg - 90deg) - 15%); top: calc(50% + 38% * sin(var(--i) * 72deg - 90deg) - 15%);
+  animation: float 6s ease-in-out infinite; animation-delay: calc(var(--i) * -1.2s);
+}
+@keyframes float { 50% { transform: translateY(-10px) rotate(4deg); } }
+.hero > .hero-dofus { position: absolute; }
+@media (max-width: 900px) { .hero-dofus { opacity: .25; right: -8%; width: 60%; } }
+@media (prefers-reduced-motion: reduce) { .hero-dofus img { animation: none; } }
+
+/* Fiches */
+.item-head { display: flex; align-items: center; gap: 1.1rem; margin-bottom: .4rem; }
+.item-head h1 { margin-bottom: .3rem; }
+.item-head > .ico-it.xl { padding: 8px; border-radius: 22px; background: radial-gradient(circle at 40% 35%, rgba(139, 92, 246, .28), rgba(34, 211, 238, .08) 70%); box-shadow: inset 0 0 0 1px var(--line2); box-sizing: content-box; }
+
+/* Panoplies */
+.set-card .set-icons { display: flex; margin-bottom: .4rem; }
+.set-card .set-icons .ico-it { width: 34px; height: 34px; margin-right: -6px; }
+
+/* Récolte */
+.res-hero { position: relative; }
+.res-hero-art { display: flex; gap: .3rem; margin-bottom: .6rem; }
+.res-hero-art .ico-it { width: 40px; height: 40px; animation: float 5s ease-in-out infinite; }
+.res-hero-art .ico-it:nth-child(2n) { animation-delay: -2.5s; }
+.job-title { display: flex; align-items: center; gap: .7rem; }
+.job-title small { display: block; font-size: .78rem; font-weight: 500; color: var(--muted); }
+.res-card { display: flex; align-items: center; gap: .8rem; }
+.res-card .ico-it.lg { width: 48px; height: 48px; transition: transform .3s var(--ease); }
+.res-card:hover .ico-it.lg { transform: scale(1.15) rotate(-6deg); }

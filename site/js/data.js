@@ -94,10 +94,22 @@ export function esc(s) {
 
 export const fmt = (n) => Number(n || 0).toLocaleString("fr-FR");
 
+// Icône d'objet rendue depuis le client Retro (clips/items/<type>/<gfx>.swf)
+export function itemIcon(id, cls = "") {
+  const it = DB.item.get(id);
+  if (it?.g == null) return `<span class="ico-it none ${cls}" aria-hidden="true"></span>`;
+  return `<img class="ico-it ${cls}" src="data/icons/${it.t}_${it.g}.webp" alt="" loading="lazy" decoding="async">`;
+}
+
+export function jobIcon(j, cls = "") {
+  const g = DB.jobs[j]?.g;
+  return g == null ? "" : `<img class="ico-job ${cls}" src="data/icons/job_${g}.webp" alt="" loading="lazy" decoding="async">`;
+}
+
 export function itemLink(id, extra = "") {
   const it = DB.item.get(id);
   if (!it) return `<span class="muted">Objet #${id}</span>`;
-  return `<a href="#/objet/${id}">${esc(it.n)}</a>${extra}`;
+  return `<a class="ilink" href="#/objet/${id}">${itemIcon(id)}<span>${esc(it.n)}</span></a>${extra}`;
 }
 
 // Vignette du monstre (rendue depuis le sprite du client Retro)
