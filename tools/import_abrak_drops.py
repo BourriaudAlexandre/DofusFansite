@@ -7,12 +7,17 @@ qui les gère) : on s'appuie donc sur les chiffres d'abrak.fr.
 abrak.fr refuse les requêtes venant de serveurs cloud / VPN : lancez ce script
 depuis votre connexion à la maison (par exemple sur le Raspberry Pi).
 
-Étape 1 — sonder l'API et garder les réponses brutes :
+Étape 1 — récupérer l'index (liste des objets / monstres d'abrak) :
     python3 tools/import_abrak_drops.py probe
-  -> écrit raw/abrak/*.json. Si la conversion ci-dessous ne reconnaît pas le
-     format, envoyez un de ces fichiers pour adapter le script.
 
-Étape 2 — convertir en site/data/drops.json :
+Étape 2 — trouver l'adresse qui renvoie les drops d'un monstre ou d'un objet :
+    python3 tools/import_abrak_drops.py discover
+  -> essaie plusieurs adresses possibles et affiche ce qui répond.
+
+Étape 3 — télécharger les drops de tous les monstres, avec l'adresse trouvée :
+    python3 tools/import_abrak_drops.py fetch "/5/drop/{type}/{id}"
+
+Étape 4 — convertir en site/data/drops.json :
     python3 tools/import_abrak_drops.py convert
 
 Format produit (lu par le site) :
@@ -41,24 +46,74 @@ def probe():
     data = get(url)
     with open(os.path.join(RAW, "drop_index.json"), "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
+    types = {}
+    for e in data if isinstance(data, list) else []:
+        t = e.get("translatable_type")
+        types[t] = types.get(t, 0) + 1
     print("  ->", os.path.join(RAW, "drop_index.json"))
-    # Si l'index liste des monstres, on récupère la fiche de chacun.
-    ids = sorted(set(find_ids(data, ("monster_id", "monsterId", "mob_id"))))
-    print(f"  {len(ids)} identifiants de monstres repérés")
-    for n, mid in enumerate(ids, 1):
-        dest = os.path.join(RAW, f"monster_{mid}.json")
+    print("  entrées par type :", types)
+
+
+def index_entries(kind=None):
+    data = json.load(open(os.path.join(RAW, "drop_index.json")))
+    return [e for e in data if kind is None or e.get("translatable_type") == kind]
+
+
+CANDIDATES = [
+    "/5/drop/{type}/{id}", "/5/drop/{type}s/{id}", "/5/drop/{id}", "/5/drop/{id}/{type}",
+    "/5/drop?type={type}&id={id}", "/5/drop/{type}?id={id}", "/5/{type}/{id}/drop",
+    "/5/{type}s/{id}/drop", "/5/{type}/{id}", "/5/{type}s/{id}", "/5/drop/show/{type}/{id}",
+]
+
+
+def discover():
+    samples = []
+    for kind in ("monster", "item"):
+        ents = index_entries(kind)
+        if ents:
+            samples.append(ents[min(10, len(ents) - 1)])
+    if not samples:
+        sys.exit("Index vide : lancez d'abord « probe ».")
+    found = []
+    for e in samples:
+        print(f"\n== {e['translatable_type']} {e['translatable_id']} « {e.get('title')} »")
+        for pat in CANDIDATES:
+            url = API + pat.format(type=e["translatable_type"], id=e["translatable_id"])
+            try:
+                d = get(url)
+                txt = json.dumps(d, ensure_ascii=False)
+                print(f"  OK  {pat:32s} {len(txt):7d} car. : {txt[:160]}")
+                found.append(pat)
+                with open(os.path.join(RAW, f"sample_{e['translatable_type']}_{e['translatable_id']}.json"), "w") as f:
+                    json.dump(d, f, ensure_ascii=False, indent=1)
+            except Exception as ex:
+                print(f"  --  {pat:32s} {ex}")
+            time.sleep(0.3)
+    if found:
+        print("\nAdresse(s) qui répondent :", sorted(set(found)))
+        print("Envoyez cette sortie (et un fichier raw/abrak/sample_*.json) si la suite ne marche pas.")
+    else:
+        print("\nAucune adresse trouvée : regardez l'onglet Réseau du navigateur (voir README).")
+
+
+def fetch(pattern, kind="monster"):
+    ents = index_entries(kind)
+    print(f"{len(ents)} {kind}s à récupérer avec {pattern}")
+    os.makedirs(RAW, exist_ok=True)
+    for n, e in enumerate(ents, 1):
+        mid = e["translatable_id"]
+        dest = os.path.join(RAW, f"{kind}_{mid}.json")
         if os.path.exists(dest):
             continue
-        for path in (f"{API}/5/drop/monster/{mid}", f"{API}/5/drop/{mid}"):
-            try:
-                d = get(path)
-            except Exception:
-                continue
-            with open(dest, "w") as f:
-                json.dump(d, f, ensure_ascii=False)
-            break
-        if n % 25 == 0:
-            print(f"  {n}/{len(ids)}")
+        try:
+            d = get(API + pattern.format(type=kind, id=mid))
+        except Exception as ex:
+            print(f"  {kind} {mid} : {ex}")
+            continue
+        with open(dest, "w") as f:
+            json.dump(d, f, ensure_ascii=False)
+        if n % 50 == 0:
+            print(f"  {n}/{len(ents)}")
         time.sleep(0.3)  # rester poli avec leur serveur
 
 
@@ -106,7 +161,7 @@ def walk(o, parent_monster=None):
 
 def convert():
     out = {}
-    for path in sorted(glob.glob(os.path.join(RAW, "*.json"))):
+    for path in sorted(glob.glob(os.path.join(RAW, "monster_*.json"))):
         data = json.load(open(path))
         default_m = None
         base = os.path.basename(path)
@@ -134,6 +189,10 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "probe":
         probe()
+    elif cmd == "discover":
+        discover()
+    elif cmd == "fetch" and len(sys.argv) > 2:
+        fetch(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "monster")
     elif cmd == "convert":
         convert()
     else:
