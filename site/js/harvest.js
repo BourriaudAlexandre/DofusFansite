@@ -80,7 +80,7 @@ export function computeRoutes(io, { maxMaps = 15, maxGap = 4, count = 6 } = {}) 
       const total = path.reduce((s, n) => s + n.c, 0);
       const steps = pathSteps(path);
       const moves = steps + 1;
-      candidates.push({ path, total, steps, value: (total * total) / (moves + path.length), sa: seed.sa, o: seed.o });
+      candidates.push({ path, total, steps, value: Math.pow(total, 1.5) / Math.sqrt(moves + path.length), sa: seed.sa, o: seed.o });
     }
   }
   candidates.sort((a, b) => b.value - a.value);
