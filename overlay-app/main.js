@@ -13,7 +13,7 @@ const DEFAULTS = {
   bounds: { width: 340, height: 640 },
   opacity: 0.95,
   keys: { prev: 'F8', next: 'F9', click: 'F10', hide: 'F7' },
-  ocr: { enabled: false, region: null, threshold: 150, interval: 900 },
+  ocr: { enabled: false, region: null, threshold: 150, interval: 900, mode: 'auto' },
 };
 let cfg = load();
 let win = null, settingsWin = null, calibWin = null;
@@ -141,8 +141,14 @@ async function captureRegion() {
   const scale = Math.max(1, Math.min(6, Math.round(120 / crop.getSize().height * 2) / 2 || 3));
   const big = crop.resize({ width: Math.round(crop.getSize().width * scale), quality: 'best' });
   const { width, height } = big.getSize();
-  const bin = ocr.binarize(big.toBitmap(), width, height, cfg.ocr.threshold);
-  return { raw: crop, png: nativeImage.createFromBitmap(bin.buf, { width: bin.w, height: bin.h }).toPNG() };
+  const bmp = big.toBitmap();
+  // auto : contour d'abord (texte blanc cerné de noir, cas du jeu), contraste en secours
+  const modes = cfg.ocr.mode === 'auto' ? ['outline', 'contrast'] : [cfg.ocr.mode === 'contrast' ? 'contrast' : 'outline'];
+  const pngs = modes.map((m) => {
+    const bin = ocr.binarize(bmp, width, height, cfg.ocr.threshold, 12, m, scale);
+    return nativeImage.createFromBitmap(bin.buf, { width: bin.w, height: bin.h }).toPNG();
+  });
+  return { raw: crop, pngs };
 }
 
 // Filtre de cohérence : une carte voisine de la position connue est acceptée tout de
@@ -158,8 +164,13 @@ async function tick() {
   if (busy || !cfg.ocr.enabled || !cfg.ocr.region) return;
   busy = true;
   try {
-    const { raw, png } = await captureRegion();
-    const { text, pos } = await ocr.read(png, app.getPath('userData'));
+    const { raw, pngs } = await captureRegion();
+    let png = pngs[0], res = null;
+    for (const p of pngs) {
+      res = await ocr.read(p, app.getPath('userData')); png = p;
+      if (res.pos) break;
+    }
+    const { text, pos } = res;
     const ok = !!pos;
     if (pos && plausible(pos)) send('pos', accepted);
     send('ocr', { enabled: true, ok, text });

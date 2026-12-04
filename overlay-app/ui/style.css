@@ -13,3 +13,4 @@ button.primary { background: linear-gradient(135deg, #8b5cf6, #22d3ee); border: 
 .preview { display: flex; gap: 10px; align-items: center; background: #1a2238; border-radius: 10px; padding: 8px; min-height: 40px; }
 .preview img { max-width: 45%; image-rendering: pixelated; border: 1px solid #2c3654; background: #000; }
 .ok { color: #34d399; } .warn { color: #fbbf24; }
+select { font: inherit; color: inherit; background: #1a2238; border: 1px solid #2c3654; border-radius: 8px; padding: 5px 8px; margin-left: 6px; }
