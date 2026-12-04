@@ -124,6 +124,27 @@ produit `site/data/drops.json`, et `install.sh` reconstruit le conteneur. Les ta
 apparaissent sur les fiches des monstres (taux, maximum par combat, taux fixe) et des objets
 (« Lâché par »). Relancez les quatre commandes pour rafraîchir les chiffres.
 
+## Importer les bonus de panoplie du wiki abrak
+
+Les bonus de panoplie (selon le nombre d'objets portés) viennent du wiki d'abrak.fr. Comme
+pour les drops, lancez l'import depuis chez vous :
+
+```bash
+python3 tools/import_abrak_sets.py fetch
+```
+
+```bash
+python3 tools/import_abrak_sets.py convert
+```
+
+```bash
+sudo ./install.sh
+```
+
+`fetch` télécharge les fichiers du wiki qui contiennent les panoplies, `convert` produit
+`site/data/setbonus.json`. Les bonus s'affichent sur chaque page de panoplie ; les panoplies
+propres à abrak, absentes du client, sont ajoutées à la liste.
+
 ## Régénérer les données (facultatif, sur un PC)
 
 ```bash

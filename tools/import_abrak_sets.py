@@ -10,10 +10,12 @@ wiki.abrak.fr refuse les serveurs cloud : lancez ce script depuis chez vous (Pi)
 
 Étape 1 — télécharger les chunks du wiki et repérer ceux des panoplies :
     python3 tools/import_abrak_sets.py fetch
-Étape 2 — afficher un extrait (à envoyer pour finaliser l'analyse) :
-    python3 tools/import_abrak_sets.py show
+Étape 2 — convertir en site/data/setbonus.json (bonus de panoplie) :
+    python3 tools/import_abrak_sets.py convert
+Puis reconstruire le conteneur : sudo ./install.sh
+(« show » affiche un extrait des fichiers téléchargés, pour diagnostic.)
 """
-import glob, os, re, sys, time, urllib.request
+import datetime, glob, json, os, re, sys, time, urllib.request
 
 BASE = "https://wiki.abrak.fr"
 ROOT = os.path.join(os.path.dirname(__file__), "..")
@@ -108,5 +110,52 @@ def show():
     print(js[max(0, i - 300):i + 3500])
 
 
+def js_string(src, start):
+    """Décode la chaîne JS entre apostrophes qui commence à src[start] (après la ')."""
+    out, i = [], start
+    while i < len(src):
+        c = src[i]
+        if c == "'":
+            return "".join(out)
+        if c == "\\":
+            n = src[i + 1]
+            if n == "x":
+                out.append(chr(int(src[i + 2:i + 4], 16))); i += 4; continue
+            if n == "u":
+                out.append(chr(int(src[i + 2:i + 6], 16))); i += 6; continue
+            out.append({"n": "\n", "t": "\t", "r": "", "0": "\0"}.get(n, n)); i += 2; continue
+        out.append(c); i += 1
+    raise ValueError("chaîne non terminée")
+
+
+def convert():
+    sets = {}
+    date = None
+    for f in sorted(glob.glob(os.path.join(RAW, "*.js"))):
+        js = open(f, encoding="utf-8").read()
+        for m in re.finditer(r"JSON\.parse\('(?=\{\"F\":)", js):
+            data = json.loads(js_string(js, m.end()), strict=False)
+            date = data.get("F") or date
+            for p in data.get("Y", []):
+                sets[str(p["id"])] = {
+                    "n": p.get("nom"), "l": p.get("niveau"),
+                    "i": [o["id"] for o in p.get("objets", [])],
+                    # Objets décrits par abrak (utile si un objet est absent du client)
+                    "o": [{"id": o["id"], "n": o.get("nom"), "t": o.get("type"), "l": o.get("niveau"),
+                           "fx": o.get("stats", [])} for o in p.get("objets", [])],
+                    "b": [[b["nb"], b.get("effets", [])] for b in p.get("bonus", [])],
+                }
+    if not sets:
+        sys.exit("Aucune donnée de panoplie trouvée : relancez « fetch » puis « show » et envoyez la sortie.")
+    out = os.path.join(ROOT, "site", "data", "setbonus.json")
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump({"source": "wiki.abrak.fr", "updated": date,
+                   "imported": datetime.date.today().isoformat(), "sets": sets},
+                  f, ensure_ascii=False, separators=(",", ":"))
+    nb = sum(1 for s in sets.values() if s["b"])
+    print(f"{len(sets)} panoplies ({nb} avec bonus) -> {os.path.normpath(out)}")
+    print("Reconstruisez le site : sudo ./install.sh")
+
+
 if __name__ == "__main__":
-    {"fetch": fetch, "show": show}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: print(__doc__))()
+    {"fetch": fetch, "show": show, "convert": convert}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: print(__doc__))()

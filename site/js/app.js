@@ -334,15 +334,34 @@ function sets(params) {
   app.querySelector("#f").addEventListener("submit", (e) => { e.preventDefault(); location.hash = `#/panoplies?q=${encodeURIComponent(new FormData(e.target).get("q"))}`; });
 }
 
+// Bonus selon le nombre d'objets portés (wiki abrak.fr)
+function setBonus(id) {
+  const b = DB.setbonus?.sets?.[id]?.b;
+  if (!b?.length) {
+    return DB.setbonus ? "" : `<p class="muted">Bonus de panoplie : importez-les depuis le wiki abrak avec <code>tools/import_abrak_sets.py</code> (voir le README).</p>`;
+  }
+  return `<h2>Bonus de panoplie</h2>
+    <div class="set-bonus">${b.map(([nb, fx]) => `<div class="panel bonus-step"><div class="bonus-nb">${nb} objets</div>${fxList(fx)}</div>`).join("")}</div>
+    <p class="muted small">Source : wiki.abrak.fr${DB.setbonus.updated ? ` (mise à jour du ${esc(DB.setbonus.updated)})` : ""}.</p>`;
+}
+
 function set(id) {
   const s = DB.sets[id];
   if (!s) { app.innerHTML = `<p class="empty">Panoplie introuvable.</p>`; return; }
   const its = s.i.map((i) => DB.item.get(i)).filter(Boolean);
+  const nObj = Math.max(its.length, s.i.length);
   const craftable = its.filter((it) => DB.recipes[it.id]);
   app.innerHTML = `<a class="back" href="#/panoplies">← Panoplies</a><h1>${esc(s.n)}</h1>
-    <p class="badges"><span class="badge">${its.length} objets</span>${craftable.length ? `<span class="badge gold">${craftable.length} fabricable${craftable.length > 1 ? "s" : ""}</span>` : ""}</p>
+    <p class="badges"><span class="badge">${nObj} objets</span>${DB.setbonus?.sets?.[id]?.b?.length ? `<span class="badge green">bonus abrak</span>` : ""}${craftable.length ? `<span class="badge gold">${craftable.length} fabricable${craftable.length > 1 ? "s" : ""}</span>` : ""}</p>
     ${craftable.length ? `<p><button class="primary" id="add-all">Ajouter les ${craftable.length} objets fabricables à l'atelier</button></p>` : ""}
-    <div class="cards">${its.map((it) => `<div class="panel"><h3>${itemLink(it.id)}</h3><p class="muted">${esc(typeName(it.t))} · niveau ${it.l}</p>${fxList(it.fx)}</div>`).join("")}</div>`;
+    ${setBonus(id)}
+    <h2>Objets</h2>
+    <div class="cards">${s.i.map((iid) => {
+      const it = DB.item.get(iid);
+      if (it) return `<div class="panel"><h3>${itemLink(it.id)}</h3><p class="muted">${esc(typeName(it.t))} · niveau ${it.l}</p>${fxList(it.fx)}</div>`;
+      const o = DB.setbonus?.sets?.[id]?.o?.find((x) => x.id === iid);
+      return o ? `<div class="panel"><h3>${esc(o.n)}</h3><p class="muted">${esc(o.t)} · niveau ${o.l}</p>${fxList(o.fx)}</div>` : "";
+    }).join("")}</div>`;
   app.querySelector("#add-all")?.addEventListener("click", () => craftable.forEach((it) => addToAtelier(it.id)));
 }
 

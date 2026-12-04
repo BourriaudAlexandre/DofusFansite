@@ -18,6 +18,7 @@ export async function loadAll() {
   names.forEach((n, i) => (DB[n] = res[i]));
   DB.drops = (await json("drops.json", true)) || null;
   DB.worldmaps = (await json("worldmap.json", true)) || {};
+  DB.setbonus = (await json("setbonus.json", true)) || null;
 
   DB.item = new Map(DB.items.map((it) => [it.id, it]));
   DB.monster = new Map(DB.monsters.map((m) => [m.id, m]));
@@ -27,6 +28,16 @@ export async function loadAll() {
     if (!r.maps) continue;
     if (!DB.harvestOf.has(r.i)) DB.harvestOf.set(r.i, []);
     DB.harvestOf.get(r.i).push(Number(io));
+  }
+  // Panoplies du wiki abrak : bonus, et panoplies absentes du client
+  if (DB.setbonus) {
+    for (const [id, s] of Object.entries(DB.setbonus.sets || {})) {
+      if (!DB.sets[id]) DB.sets[id] = { n: s.n, i: s.i, abrak: 1 };
+      for (const iid of s.i) {
+        const it = DB.item.get(iid);
+        if (it && it.s == null) it.s = Number(id);
+      }
+    }
   }
   // Objet -> monstres qui le lâchent (si un fichier de drops a été importé)
   DB.droppedBy = new Map();
