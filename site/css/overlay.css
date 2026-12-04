@@ -64,3 +64,22 @@ html, body { margin: 0; height: 100%; background: transparent; color: var(--text
 .ov-list .ico-it { width: 26px; height: 26px; }
 .ov-done .ico-it { width: 56px; height: 56px; }
 .ov select { font: inherit; color: var(--text); background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 6px; }
+/* Guidage : cartes « Aller à » / « Prochaine position » */
+.ov-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.ov-card { border-radius: 12px; padding: 7px 10px; margin-bottom: 6px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.ov-card .lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.ov-card.focus { background: rgba(139, 92, 246, .16); border-color: rgba(139, 92, 246, .55); box-shadow: 0 0 0 1px rgba(139, 92, 246, .2), 0 6px 18px -8px rgba(139, 92, 246, .7); }
+.ov-card.here { background: rgba(52, 211, 153, .14); border-color: rgba(52, 211, 153, .5); }
+.ov-nextc.focus { background: rgba(251, 191, 36, .13); border-color: rgba(251, 191, 36, .55); box-shadow: 0 6px 18px -8px rgba(251, 191, 36, .6); }
+.ov-target { text-align: left; }
+.ov-row { display: flex; align-items: center; gap: 10px; }
+.ov-arrow { width: 46px; height: 46px; flex: none; fill: var(--accent2); filter: drop-shadow(0 2px 6px rgba(34, 211, 238, .5)); transition: transform .3s; }
+.ov-arrow.sm { width: 34px; height: 34px; fill: var(--gold); filter: drop-shadow(0 2px 6px rgba(251, 191, 36, .45)); }
+.ov-check { width: 46px; height: 46px; flex: none; display: grid; place-items: center; font-size: 28px; color: var(--green); }
+.ov-card .co { font: 700 24px/1.15 ui-monospace, Consolas, monospace; letter-spacing: -.02em; }
+.ov-card .co.sm { font-size: 18px; }
+.ov-card .dir { font-size: 13px; color: var(--text); font-weight: 400; min-height: 0; }
+.ov-card .dir b { color: var(--accent2); }
+.ov-nextc .dir b { color: var(--gold); }
+.ov-card .cnt { margin-top: 4px; font-size: 12px; }
+#mini { margin: 2px 0 6px; }

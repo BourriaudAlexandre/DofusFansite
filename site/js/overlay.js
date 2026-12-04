@@ -22,6 +22,7 @@ try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch {
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
 let pos = null;          // dernière position lue { x, y }
+let fails = 0;           // lectures ratées d'affilée
 let ocr = { enabled: false };
 let mapCache = new Map();
 
@@ -38,6 +39,24 @@ function direction(from, to) {
   if (dx) parts.push(`${Math.abs(dx)} ${dx > 0 ? "→" : "←"}`);
   if (dy) parts.push(`${Math.abs(dy)} ${dy > 0 ? "↓" : "↑"}`);
   return parts.join(" · ");
+}
+
+// « 1 carte à droite · 2 cartes vers le haut » (x croît vers la droite, y vers le bas)
+function dirWords(from, to) {
+  if (!from || !to) return "";
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const n = (v) => `${Math.abs(v)} carte${Math.abs(v) > 1 ? "s" : ""}`;
+  const parts = [];
+  if (dx) parts.push(`${n(dx)} <b>${dx > 0 ? "à droite" : "à gauche"}</b>`);
+  if (dy) parts.push(`${n(dy)} <b>${dy > 0 ? "vers le bas" : "vers le haut"}</b>`);
+  return parts.join(" · ") || "même carte";
+}
+
+// Grosse flèche orientée vers la destination
+function arrow(from, to, cls = "") {
+  if (!from || !to || (from.x === to.x && from.y === to.y)) return "";
+  const deg = Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI;
+  return `<svg class="ov-arrow ${cls}" viewBox="0 0 48 48" style="transform:rotate(${deg}deg)"><path d="M6 20h22V9l16 15-16 15V28H6z"/></svg>`;
 }
 
 function resIcon(io) { return itemIcon(DB.resources[io]?.i); }
@@ -114,20 +133,25 @@ function guide() {
     main.querySelector("#other").onclick = () => pickRoute(S.io);
     return;
   }
-  const t = steps[S.step], next = steps[S.step + 1];
+  const t = steps[S.step], next = steps[S.step + 1], prev = steps[S.step - 1];
   const here = same(pos, t);
-  const dir = pos && !here ? direction(pos, t) : "";
-  main.innerHTML = `<span class="ov-back" id="back">← trajets</span>
-    <div class="ov-target ${here ? "here" : ""}">
-      <div class="lbl">${here ? "Vous y êtes" : "Étape"} ${S.step + 1}/${steps.length}</div>
-      <div class="co">${co(t)}</div>
-      <div class="dir">${here ? "Récoltez !" : dir || (pos ? "" : "&nbsp;")}</div>
+  // D'où vient-on ? de la position lue si on la connaît, sinon de l'étape précédente
+  const from = pos && !here ? pos : !pos ? prev : null;
+  main.innerHTML = `<div class="ov-head"><span class="ov-back" id="back">← trajets</span><span class="ov-muted">Étape ${S.step + 1}/${steps.length}</span></div>
+    <div class="ov-card ov-target ${here ? "here" : "focus"}">
+      <div class="lbl">${here ? "Vous y êtes" : "Aller à"}</div>
+      <div class="ov-row">${here ? `<span class="ov-check">✓</span>` : arrow(from, t)}
+        <div><div class="co">${co(t)}</div>
+        <div class="dir">${here ? "Récoltez !" : from ? dirWords(from, t) : "Départ du trajet"}</div></div></div>
       <div class="cnt">${resIcon(S.io)} ${t.r?.[S.io] || 0} ${esc(r.n)} sur cette carte</div>
     </div>
+    ${next ? `<div class="ov-card ov-nextc ${here ? "focus" : ""}">
+      <div class="lbl">Prochaine position</div>
+      <div class="ov-row">${arrow(t, next, "sm")}<div><div class="co sm">${co(next)}</div><div class="dir">${dirWords(t, next)}</div></div></div>
+    </div>` : `<div class="ov-card ov-nextc"><div class="lbl">Dernière carte du trajet</div></div>`}
     <div class="ov-nav"><button id="prev">◀ Préc.</button><button class="primary" id="nxt">Suivante ▶</button></div>
-    <div class="ov-next">${next ? `Ensuite : <b>${co(next)}</b> (${direction(t, next)})` : "Dernière carte du trajet"}</div>
+    <canvas id="mini" title="Schéma du trajet (haut = nord, comme dans le jeu)"></canvas>
     <canvas id="iso" width="640" height="340" title="Position des ressources sur la carte"></canvas>
-    <canvas id="mini" width="640" height="260" style="margin-top:6px"></canvas>
     <div class="ov-steps">${steps.map((n, i) => `<span data-s="${i}" class="${i < S.step ? "done" : i === S.step ? "cur" : ""}">${co(n)}</span>`).join("")}</div>
     <div class="ov-help">${bridge ? "<kbd>F8</kbd> précédente · <kbd>F9</kbd> suivante · <kbd>F10</kbd> clic à travers · <kbd>F7</kbd> masquer" : "<kbd>←</kbd> / <kbd>→</kbd> pour changer d'étape"}</div>`;
   main.querySelector("#back").onclick = () => pickRoute(S.io);
@@ -138,32 +162,69 @@ function guide() {
   drawMini(main.querySelector("#mini"), steps);
 }
 
+addEventListener("resize", () => {
+  const cv = main.querySelector("#mini");
+  if (cv && S.path) drawMini(cv, S.path.map(node));
+});
+
+// Schéma du trajet : même orientation que la carte du jeu (x vers la droite, y vers le bas).
 function drawMini(cv, steps) {
-  const ctx = cv.getContext("2d");
   const pts = steps.concat(pos ? [pos] : []);
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 1;
-  const W = cv.width, H = cv.height;
-  const k = Math.min(W / (x1 - x0 + 1), H / (y1 - y0 + 1));
-  const ox = (W - k * (x1 - x0 + 1)) / 2, oy = (H - k * (y1 - y0 + 1)) / 2;
+  const cols = x1 - x0 + 1, rows = y1 - y0 + 1;
+  // Taille : toute la largeur ; hauteur selon la forme du trajet, jusqu'à ~55 % de la fenêtre
+  const dpr = window.devicePixelRatio || 1, cssW = cv.clientWidth || main.clientWidth - 20;
+  const cssH = Math.round(Math.max(170, Math.min(cssW * rows / cols, innerHeight * 0.55)));
+  cv.style.height = cssH + "px"; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = cssW, H = cssH;
+  const k = Math.min(W / cols, H / rows);
+  const ox = (W - k * cols) / 2, oy = (H - k * rows) / 2;
   const P = (p) => [ox + (p.x - x0 + 0.5) * k, oy + (p.y - y0 + 0.5) * k];
   ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = "rgba(148,163,184,.12)";
-  for (let x = x0; x <= x1 + 1; x++) { ctx.beginPath(); ctx.moveTo(ox + (x - x0) * k, oy); ctx.lineTo(ox + (x - x0) * k, oy + (y1 - y0 + 1) * k); ctx.stroke(); }
-  for (let y = y0; y <= y1 + 1; y++) { ctx.beginPath(); ctx.moveTo(ox, oy + (y - y0) * k); ctx.lineTo(ox + (x1 - x0 + 1) * k, oy + (y - y0) * k); ctx.stroke(); }
-  ctx.lineWidth = Math.max(2, k * 0.12); ctx.strokeStyle = "rgba(139,92,246,.8)"; ctx.beginPath();
-  steps.forEach((p, i) => { const [x, y] = P(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+  // Quadrillage des cartes
+  ctx.strokeStyle = "rgba(148,163,184,.10)"; ctx.lineWidth = 1;
+  for (let x = 0; x <= cols; x++) { ctx.beginPath(); ctx.moveTo(ox + x * k, oy); ctx.lineTo(ox + x * k, oy + rows * k); ctx.stroke(); }
+  for (let y = 0; y <= rows; y++) { ctx.beginPath(); ctx.moveTo(ox, oy + y * k); ctx.lineTo(ox + cols * k, oy + y * k); ctx.stroke(); }
+  const r = Math.max(7, Math.min(16, k * 0.3));
+  const seg = (a, b, color, width, head) => {
+    const [ax, ay] = P(a), [bx, by] = P(b);
+    const ang = Math.atan2(by - ay, bx - ax), len = Math.hypot(bx - ax, by - ay);
+    const ex = bx - Math.cos(ang) * (r + 2), ey = by - Math.sin(ang) * (r + 2);
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ex, ey); ctx.stroke();
+    if (head && len > r * 2.2) {
+      const hs = Math.max(7, width * 2.6);
+      ctx.beginPath(); ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - hs * Math.cos(ang - 0.45), ey - hs * Math.sin(ang - 0.45));
+      ctx.lineTo(ex - hs * Math.cos(ang + 0.45), ey - hs * Math.sin(ang + 0.45)); ctx.closePath(); ctx.fill();
+    }
+  };
+  for (let i = 1; i < steps.length; i++) {
+    if (i - 1 === S.step) continue; // dessiné en dernier, en évidence
+    const done = i <= S.step;
+    seg(steps[i - 1], steps[i], done ? "rgba(100,116,139,.55)" : "rgba(139,92,246,.75)", Math.max(2, k * 0.07), !done);
+  }
+  if (pos && !same(pos, steps[S.step])) {
+    ctx.setLineDash([5, 4]); seg(pos, steps[S.step], "#34d399", Math.max(2, k * 0.08), true); ctx.setLineDash([]);
+  }
+  if (steps[S.step + 1]) seg(steps[S.step], steps[S.step + 1], "#fbbf24", Math.max(3.5, k * 0.13), true);
   steps.forEach((p, i) => {
     const [x, y] = P(p);
-    ctx.beginPath(); ctx.arc(x, y, Math.max(5, k * 0.3), 0, 7);
+    ctx.beginPath(); ctx.arc(x, y, i === S.step ? r * 1.25 : r, 0, 7);
     ctx.fillStyle = i < S.step ? "#475569" : i === S.step ? "#fbbf24" : "#22d3ee"; ctx.fill();
-    ctx.fillStyle = "#0a0e1a"; ctx.font = `bold ${Math.max(9, k * 0.3)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    if (i === S.step) { ctx.lineWidth = 3; ctx.strokeStyle = "rgba(251,191,36,.35)"; ctx.beginPath(); ctx.arc(x, y, r * 1.25 + 4, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = "#0a0e1a"; ctx.font = `700 ${Math.round(r * 1.05)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(i + 1, x, y + 0.5);
   });
   if (pos) {
     const [x, y] = P(pos);
-    ctx.beginPath(); ctx.arc(x, y, Math.max(7, k * 0.42), 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = "#34d399"; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = "#34d399"; ctx.stroke();
   }
+  // Repère d'orientation
+  ctx.fillStyle = "rgba(148,163,184,.6)"; ctx.font = "600 10px system-ui"; ctx.textAlign = "right"; ctx.textBaseline = "top";
+  ctx.fillText("↑ haut", W - 4, 4);
 }
 
 function go(d) {
@@ -175,7 +236,24 @@ function go(d) {
 // --- Position lue à l'écran ------------------------------------------------------
 // Arrivé sur la carte de l'étape : « Vous y êtes ». En la quittant, l'étape est
 // validée et la suivante s'affiche. Sur une carte plus loin dans le trajet, on y saute.
+// Coordonnées de cartes existantes sur le continent du trajet : une lecture qui ne
+// correspond à aucune carte (erreur d'OCR) est ignorée.
+const supOf = (sa) => DB.world.a[DB.world.sa[sa]?.a]?.sua;
+let validFor = null, validSet = null;
+function validCoords() {
+  if (!S.path) return null;
+  const sup = supOf(DB.world.m[S.path[0]]?.sa);
+  if (validFor !== sup) {
+    validFor = sup; validSet = new Set();
+    for (const m of Object.values(DB.world.m)) if (supOf(m.sa) === sup) validSet.add(`${m.x},${m.y}`);
+  }
+  return validSet;
+}
+
 function onPos(p) {
+  const valid = validCoords();
+  if (valid && !valid.has(`${p.x},${p.y}`)) return;
+  fails = 0;
   const changed = !same(p, pos);
   pos = p; setStatus();
   if (!changed || !S.path || S.step >= S.path.length) return;
@@ -211,6 +289,11 @@ if (bridge) {
   document.getElementById("b-pin").onclick = () => bridge.send("clickthrough");
   bridge.on("hotkey", (k) => go(k === "next" ? 1 : -1));
   bridge.on("pos", onPos);
-  bridge.on("ocr", (st) => { ocr = st; setStatus(); });
+  bridge.on("ocr", (st) => {
+    ocr = st;
+    // Après ~5 lectures ratées, on oublie la position : le guidage repart de l'étape précédente
+    if (!st.ok && pos && ++fails >= 5) { pos = null; if (main.querySelector(".ov-target")) guide(); }
+    setStatus();
+  });
   bridge.on("clickthrough", (on) => document.getElementById("b-pin").classList.toggle("on", on));
 }
