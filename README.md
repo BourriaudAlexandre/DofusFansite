@@ -27,6 +27,7 @@ Ankama sur son CDN :
 | Sprites des monstres, carte du monde | client Retro officiel (CDN du launcher Ankama), voir `tools/client/README.md` |
 | Taux de drop | **abrak.fr** (import facultatif, voir plus bas) |
 | Monstres par zone | base de l'émulateur libre **StarLoco** (table `maps`, relevés des serveurs officiels ; indicatif), `tools/import_starloco_zones.py` |
+| Plan des mines (passages entre salles) | base **StarLoco** (table `scripted_cells`), même script → `site/data/links.json`, puis `tools/build_data.py` |
 
 Les fichiers de cartes de Retro sont chiffrés : la clé de chaque carte est normalement
 envoyée par le serveur de jeu. `tools/crack3.py` retrouve ces clés en s'appuyant sur la
@@ -115,6 +116,10 @@ de la mémoire ou du réseau. Elle affiche la page `overlay.html` du Grimoire (s
   capture cette petite zone environ une fois par seconde et la lit (OCR, hors ligne) : l'étape
   avance toute seule quand vous quittez une carte du trajet, et la direction de la prochaine
   carte s'affiche si vous vous en écartez. Un aperçu en direct aide à régler le seuil de contraste.
+- **Mines** : toutes les salles d'une mine portent les coordonnées de l'entrée, la lecture
+  des coordonnées n'aide donc qu'à trouver l'entrée. Ensuite l'overlay guide salle par salle
+  (numéros fixes, sortie à prendre en vert sur le plan de la salle, plan de la mine) : appuyez
+  sur **F9** à chaque changement de salle.
 - Le jeu doit être en mode fenêtré ou plein écran fenêtré.
 - **Fenêtre Monstres** (à gauche, **F6** pour l'afficher/masquer) : recherche d'un monstre
   par son nom, fiche avec taux de drop, grades et résistances. Avec la lecture des coordonnées,

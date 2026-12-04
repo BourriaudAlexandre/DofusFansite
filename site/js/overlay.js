@@ -10,6 +10,7 @@
 //   grimoire.send("settings" | "hide" | "clickthrough")
 import { DB, loadAll, esc, fmt, norm, itemIcon, jobName, zoneName } from "./data.js";
 import { computeRoutes, drawIso } from "./harvest.js";
+import { minePlan, exitTo, exitWords, exitAngle, roomNumbers } from "./mines.js";
 
 const KEY = "grimoire-overlay-v1";
 const main = document.getElementById("ov-main");
@@ -58,6 +59,15 @@ function arrow(from, to, cls = "") {
   const deg = Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI;
   return `<svg class="ov-arrow ${cls}" viewBox="0 0 48 48" style="transform:rotate(${deg}deg)"><path d="M6 20h22V9l16 15-16 15V28H6z"/></svg>`;
 }
+
+// Flèche orientée selon un angle (radians, 0 = droite, sens horaire comme à l'écran)
+function arrowAt(rad, cls = "") {
+  if (rad == null) return "";
+  return `<svg class="ov-arrow ${cls}" viewBox="0 0 48 48" style="transform:rotate(${rad * 180 / Math.PI}deg)"><path d="M6 20h22V9l16 15-16 15V28H6z"/></svg>`;
+}
+const isIndoor = (id) => DB.world.m[id] && !DB.world.m[id].o;
+// Trajet dans une mine : les salles ont toutes les coordonnées de l'entrée
+const isMine = (path) => path.some((id) => isIndoor(id) && DB.links?.maps?.[id]);
 
 function resIcon(io) { return itemIcon(DB.resources[io]?.i); }
 
@@ -133,6 +143,7 @@ function guide() {
     main.querySelector("#other").onclick = () => pickRoute(S.io);
     return;
   }
+  if (isMine(S.path)) return guideMine(r, steps);
   const t = steps[S.step], next = steps[S.step + 1], prev = steps[S.step - 1];
   const here = same(pos, t);
   // D'où vient-on ? de la position lue si on la connaît, sinon de l'étape précédente
@@ -162,9 +173,47 @@ function guide() {
   drawMini(main.querySelector("#mini"), steps);
 }
 
+// Guide dans une mine : on suit les salles par leur numéro (pas de coordonnées utiles),
+// avec la sortie à prendre et le plan de la mine.
+function guideMine(r, steps) {
+  const ids = S.path, no = roomNumbers(ids);
+  titleEl.textContent = `${r.n} · ${zoneName(DB.world.m[ids.find(isIndoor)]?.sa)}`;
+  const t = steps[S.step], next = steps[S.step + 1];
+  const name = (id) => (no.has(id) ? `Salle ${no.get(id)}` : `Entrée ${co(DB.world.m[id])}`);
+  const cnt = (i) => (ids.indexOf(ids[i]) === i ? DB.world.m[ids[i]].r?.[S.io] || 0 : 0);
+  const c = cnt(S.step);
+  const entrance = !isIndoor(t.id);
+  const here = entrance && same(pos, t);
+  const exitLine = next ? (exitTo(t.id, next.id) != null ? `sortie <b>${exitWords(t.id, next.id)}</b> (case verte)` : "passage inconnu") : "";
+  main.innerHTML = `<div class="ov-head"><span class="ov-back" id="back">← trajets</span><span class="ov-muted">Étape ${S.step + 1}/${steps.length} · mine</span></div>
+    <div class="ov-card ov-target ${here || !entrance ? "here" : "focus"}">
+      <div class="lbl">${entrance ? (here ? "Entrée de la mine" : "Aller à l'entrée de la mine") : "Vous êtes dans"}</div>
+      <div class="ov-row">${entrance && !here ? arrow(pos, t) : `<span class="ov-check">${entrance ? "⌂" : no.get(t.id)}</span>`}
+        <div><div class="co">${entrance ? co(t) : name(t.id)}</div>
+        <div class="dir">${entrance ? (here ? "Entrez dans la mine" : pos ? dirWords(pos, t) : "Départ du trajet") : c ? "Récoltez !" : ids.indexOf(t.id) < S.step ? "Salle déjà récoltée, continuez" : "Salle de passage"}</div></div></div>
+      ${c ? `<div class="cnt">${resIcon(S.io)} ${c} ${esc(r.n)} dans cette salle</div>` : ""}
+    </div>
+    ${next ? `<div class="ov-card ov-nextc focus">
+      <div class="lbl">Ensuite : ${name(next.id)}</div>
+      <div class="ov-row">${arrowAt(exitAngle(t.id, next.id), "sm")}<div><div class="dir">${exitLine}</div></div></div>
+    </div>` : `<div class="ov-card ov-nextc"><div class="lbl">Dernière salle du trajet</div></div>`}
+    <div class="ov-nav"><button id="prev">◀ Préc.</button><button class="primary" id="nxt">Suivante ▶</button></div>
+    <div id="plan" title="Plan de la mine : salles numérotées dans l'ordre du trajet">${minePlan(ids, Number(S.io), { current: S.step, compact: true })}</div>
+    <canvas id="iso" width="640" height="340" title="Salle actuelle : ressources et sortie à prendre"></canvas>
+    <div class="ov-steps">${ids.map((id, i) => `<span data-s="${i}" class="${i < S.step ? "done" : i === S.step ? "cur" : ""}">${no.has(id) ? `S${no.get(id)}` : "E"}</span>`).join("")}</div>
+    <div class="ov-help">Dans une mine, les coordonnées ne changent pas : passez à l'étape suivante à chaque changement de salle (${bridge ? "<kbd>F9</kbd>" : "<kbd>→</kbd>"}).</div>`;
+  main.querySelector("#back").onclick = () => pickRoute(S.io);
+  main.querySelector("#prev").onclick = () => go(-1);
+  main.querySelector("#nxt").onclick = () => go(1);
+  main.querySelectorAll("[data-s]").forEach((s) => (s.onclick = () => { S.step = Number(s.dataset.s); S.visited = null; save(); guide(); }));
+  main.querySelectorAll("#plan [data-id]").forEach((g) => (g.onclick = () => { const k = ids.indexOf(Number(g.dataset.id), S.step); if (k >= 0) { S.step = k; save(); guide(); } }));
+  const marks = (DB.links?.maps?.[t.id]?.l || []).map(([cell, to]) => ({ cell, main: next && to === next.id }));
+  mapData(t.id).then((d) => { const cv = main.querySelector("#iso"); if (d && cv) drawIso(cv, d, Number(S.io), marks); else cv?.remove(); });
+}
+
 addEventListener("resize", () => {
   const cv = main.querySelector("#mini");
-  if (cv && S.path) drawMini(cv, S.path.map(node));
+  if (cv && S.path && !isMine(S.path)) drawMini(cv, S.path.map(node));
 });
 
 // Schéma du trajet : même orientation que la carte du jeu (x vers la droite, y vers le bas).
@@ -258,6 +307,7 @@ function onPos(p) {
   pos = p; setStatus();
   if (!changed || !S.path || S.step >= S.path.length) return;
   const steps = S.path.map(node);
+  if (isMine(S.path)) { save(); if (main.querySelector(".ov-target")) guide(); return; }
   const k = steps.findIndex((n, i) => i >= S.step && same(n, p));
   if (k >= 0) { S.step = k; S.visited = k; }
   else if (S.visited === S.step) { S.step++; S.visited = null; }

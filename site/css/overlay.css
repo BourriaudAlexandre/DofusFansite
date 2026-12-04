@@ -114,3 +114,25 @@ html, body { margin: 0; height: 100%; background: transparent; color: var(--text
 .ov-zones { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
 .ov-zones span { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.06); }
 .ov-zones span.here { background: rgba(232,180,80,.25); color: #f3d38a; }
+#plan { margin: 6px 0; background: rgba(15,20,35,.6); border-radius: 10px; padding: 4px; }
+#plan .mineplan { width: 100%; max-height: 46vh; display: block; }
+#plan .mp-room { cursor: pointer; }
+.ov-check { font-weight: 800; }
+/* Plan des mines */
+.mineplan { width: 100%; max-height: 520px; display: block; }
+.mineplan .mp-edge { stroke: rgba(148,163,184,.25); stroke-width: .05; }
+.mineplan .mp-route { stroke: #8b5cf6; stroke-width: .07; }
+.mineplan .mp-next { stroke: #fbbf24; stroke-width: .1; }
+.mineplan .mp-done { stroke: #64748b; stroke-width: .06; }
+.mineplan .mp-room rect { fill: #1b2338; stroke: #334155; stroke-width: .03; }
+.mineplan .mp-room.on rect { fill: #22d3ee; stroke: #0e7490; }
+.mineplan .mp-room.rich rect { stroke: #fbbf24; stroke-width: .06; }
+.mineplan .mp-room.done rect { fill: #475569; }
+.mineplan .mp-room.cur rect { fill: #fbbf24; stroke: #fff7d6; stroke-width: .06; }
+.mineplan .mp-room.ent rect { fill: #34d399; stroke: #065f46; }
+.mineplan .mp-room { cursor: pointer; }
+.mineplan .mp-room:hover rect { filter: brightness(1.25); }
+.mineplan text { text-anchor: middle; dominant-baseline: middle; font-family: system-ui, sans-serif; pointer-events: none; }
+.mineplan .mp-num { font-size: .34px; font-weight: 800; fill: #0a0e1a; }
+.mineplan .mp-cnt { font-size: .27px; font-weight: 700; fill: #fbbf24; }
+.mineplan .mp-ent { font-size: .24px; font-weight: 700; fill: #34d399; }

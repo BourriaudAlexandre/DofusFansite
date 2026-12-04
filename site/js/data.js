@@ -21,6 +21,8 @@ export async function loadAll() {
   DB.setbonus = (await json("setbonus.json", true)) || null;
   // Monstres par sous-zone (tools/import_starloco_zones.py), optionnel
   DB.zones = (await json("zones.json", true)) || null;
+  // Passages entre cartes intérieures (plan des mines), optionnel
+  DB.links = (await json("links.json", true)) || null;
 
   DB.item = new Map(DB.items.map((it) => [it.id, it]));
   DB.monster = new Map(DB.monsters.map((m) => [m.id, m]));

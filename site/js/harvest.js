@@ -1,5 +1,6 @@
 // Récolte : liste des ressources, calcul de trajets, carte du monde et vue de carte.
 import { DB, esc, fmt, itemLink, itemIcon, jobIcon, jobName, zoneName } from "./data.js";
+import { mineOf, mineRoute, minePlan, exitTo, exitWords, roomNumbers } from "./mines.js";
 
 const areaOf = (sa) => DB.world.sa[sa]?.a;
 const superOf = (sa) => DB.world.a[areaOf(sa)]?.sua;
@@ -56,11 +57,26 @@ export function computeRoutes(io, { maxMaps = 15, maxGap = 4, count = 6 } = {}) 
     nodes.push({ id: Number(id), x: m.x, y: m.y, c, sa: m.sa, o: !!m.o, g: `${areaOf(m.sa)}|${m.o ? 1 : 0}` });
   }
   const groups = new Map();
+  const candidates = [];
+  // Mines : un trajet par mine, de l'entrée extérieure jusqu'aux salles (voir mines.js)
+  const mines = new Set();
   for (const n of nodes) {
+    const c = !n.o && mineOf(n.id);
+    if (c && c.entrances.length) { mines.add(c); continue; }
     if (!groups.has(n.g)) groups.set(n.g, []);
     groups.get(n.g).push(n);
   }
-  const candidates = [];
+  for (const c of mines) {
+    const seq = mineRoute(c, io, maxMaps);
+    if (!seq) continue;
+    const seen = new Set();
+    // Une salle traversée deux fois ne se récolte qu'à la première visite
+    const path = seq.map((id) => { const m = DB.world.m[id]; const c = seen.has(id) ? 0 : m.r?.[io] || 0; seen.add(id); return { id, x: m.x, y: m.y, c, sa: m.sa, o: !!m.o }; });
+    const total = path.reduce((s, n) => s + n.c, 0);
+    const steps = path.length - 1;
+    const rich = path.filter((n) => n.c).length;
+    candidates.push({ path, total, steps, value: Math.pow(total, 1.5) / Math.sqrt(steps + 1 + rich), sa: path[1].sa, o: false, mine: true });
+  }
   for (const list of groups.values()) {
     for (const seed of list) {
       const path = [seed], used = new Set([seed.id]);
@@ -123,9 +139,11 @@ export function renderResource(el, io, params) {
           <div class="route-list">${routes.map((rt, i) => `
             <div class="route" data-route="${i}">
               <div class="h"><b>#${i + 1} · ${esc(zoneName(rt.sa))}</b><span class="badge gold">${rt.total} ${esc(r.n)}</span></div>
-              <div class="steps">${rt.path.length} cartes · ${rt.steps} déplacements · ${(rt.total / rt.path.length).toFixed(1)} / carte${rt.o ? "" : " · <i>intérieur (mine, souterrain…)</i>"}</div>
+              <div class="steps">${rt.mine ? `Mine · ${rt.path.filter((n) => n.c).length} salles à récolter · ${rt.steps} passages` : `${rt.path.length} cartes · ${rt.steps} déplacements · ${(rt.total / rt.path.length).toFixed(1)} / carte${rt.o ? "" : " · <i>intérieur (mine, souterrain…)</i>"}`}</div>
               <a class="ov-link" target="grimoire-overlay" href="overlay.html?io=${io}&path=${rt.path.map((n) => n.id).join(",")}" title="Suivre ce trajet dans la fenêtre compacte (ou l'appli Grimoire Overlay)">Suivre en overlay ↗</a>
-              <div class="steps">Départ <span class="coord">[${rt.path[0].x},${rt.path[0].y}]</span> → ${rt.path.slice(1).map((n) => `<span class="coord">[${n.x},${n.y}]</span>`).join(" → ")}</div>
+              <div class="steps">${rt.mine
+                ? `Entrée <span class="coord">[${rt.path[0].x},${rt.path[0].y}]</span> → ${((no) => rt.path.slice(1).map((n) => `<span class="coord${n.c ? " rich" : ""}">salle ${no.get(n.id)}${n.c ? ` ★${n.c}` : ""}</span>`).join(" → "))(roomNumbers(rt.path.map((n) => n.id)))}`
+                : `Départ <span class="coord">[${rt.path[0].x},${rt.path[0].y}]</span> → ${rt.path.slice(1).map((n) => `<span class="coord">[${n.x},${n.y}]</span>`).join(" → ")}`}</div>
             </div>`).join("") || `<p class="empty">Aucun emplacement trouvé.</p>`}
           </div>
         </div>
@@ -134,7 +152,7 @@ export function renderResource(el, io, params) {
         </div>
       </div>
       <div>
-        <div class="panel"><h2>Carte du monde <small id="wm-title"></small></h2>
+        <div class="panel"><h2><span id="wm-h">Carte du monde</span> <small id="wm-title"></small></h2>
           <div id="worldmap" class="wm-box"></div>
           <div class="legend"><span><i style="background:${HEAT_LO}"></i>peu</span><span><i style="background:${HEAT_HI}"></i>beaucoup</span><span><i style="background:#fbbf24"></i>étape du trajet</span><span>Molette : zoom · glisser : déplacer · clic sur une carte : emplacements exacts</span></div>
         </div>
@@ -148,8 +166,12 @@ export function renderResource(el, io, params) {
 
   const select = (i) => {
     el.querySelectorAll(".route").forEach((d) => d.classList.toggle("on", Number(d.dataset.route) === i));
-    drawWorld(el.querySelector("#worldmap"), el.querySelector("#wm-title"), io, nodes, routes[i], (id) => showMap(el.querySelector("#mapdetail"), id, io, routes[i]));
-    showMap(el.querySelector("#mapdetail"), routes[i].path[0].id, io, routes[i]);
+    const pick = (id) => showMap(el.querySelector("#mapdetail"), id, io, routes[i]);
+    el.querySelector("#worldmap + .legend").style.display = routes[i].mine ? "none" : "";
+    el.querySelector("#wm-h").textContent = routes[i].mine ? "Plan de la mine" : "Carte du monde";
+    if (routes[i].mine) drawMine(el.querySelector("#worldmap"), el.querySelector("#wm-title"), io, routes[i], pick);
+    else drawWorld(el.querySelector("#worldmap"), el.querySelector("#wm-title"), io, nodes, routes[i], pick);
+    showMap(el.querySelector("#mapdetail"), routes[i].path[routes[i].mine ? 1 : 0].id, io, routes[i]);
   };
   el.querySelectorAll(".route").forEach((d) => d.addEventListener("click", () => select(Number(d.dataset.route))));
   if (routes.length) select(0);
@@ -239,6 +261,18 @@ function drawWorld(box, title, io, nodes, route, onPick) {
   }));
 }
 
+// Plan d'une mine : salles numérotées dans l'ordre du trajet ; clic = détail de la salle.
+function drawMine(box, title, io, route, onPick, current = -1) {
+  title.textContent = `· ${zoneName(route.path[1].sa)}`;
+  box.innerHTML = `${minePlan(route.path.map((n) => n.id), io, { current })}
+    <p class="muted mp-help">Toutes les salles d'une mine ont les coordonnées de l'entrée : suivez les numéros.
+    Chaque salle est dessinée du côté de la sortie qui y mène. ★ = emplacements de ${esc(DB.resources[io].n)}.</p>`;
+  box.querySelectorAll("[data-id]").forEach((g) => g.addEventListener("click", () => {
+    const id = Number(g.dataset.id);
+    if (DB.world.m[id]) onPick(id);
+  }));
+}
+
 // Vue isométrique d'une carte : cellules praticables + emplacements de la ressource.
 async function showMap(panel, id, io, route) {
   const m = DB.world.m[id];
@@ -247,22 +281,33 @@ async function showMap(panel, id, io, route) {
   try { d = await (await fetch(`data/maps/${id}.json`)).json(); } catch (e) { panel.innerHTML += `<p>Carte indisponible.</p>`; return; }
   const idx = route ? route.path.findIndex((n) => n.id === id) : -1;
   const others = Object.entries(d.r).filter(([k]) => k !== String(io)).map(([k, v]) => `${esc(DB.resources[k]?.n ?? k)} ×${v.length}`);
-  panel.innerHTML = `<h2>Détail de la carte <span class="coord">[${d.x},${d.y}]</span> ${idx >= 0 ? `<span class="badge gold">étape ${idx + 1}/${route.path.length}</span>` : ""}</h2>
-    <p class="muted">${esc(zoneName(d.sa))} · ${(d.r[io] || []).length} ${esc(DB.resources[io].n)}${others.length ? ` · aussi : ${others.join(", ")}` : ""}</p>
+  // Dans une mine : sortie à prendre vers l'étape suivante, et autres sorties de la salle
+  const next = route?.mine && idx >= 0 ? route.path[idx + 1] : null;
+  const marks = route?.mine ? (DB.links?.maps?.[id]?.l || []).map(([cell, to]) => ({ cell, main: next && to === next.id })) : [];
+  const nextCell = next ? exitTo(id, next.id) : null;
+  const no = route?.mine ? roomNumbers(route.path.map((n) => n.id)) : new Map();
+  const dest = next ? `la salle ${no.get(next.id)}` : "";
+  const where = next ? (nextCell != null ? `Pour aller dans ${dest} : sortie <b>${exitWords(id, next.id)}</b> (case verte).` : `Passage vers ${dest} inconnu.`) : route?.mine && idx === route.path.length - 1 ? "Dernière salle du trajet." : "";
+  const head = no.has(id) ? `Salle ${no.get(id)}` : route?.mine && idx === 0 ? `Entrée de la mine <span class="coord">[${d.x},${d.y}]</span>` : `Détail de la carte <span class="coord">[${d.x},${d.y}]</span>`;
+  panel.innerHTML = `<h2>${head} ${idx >= 0 ? `<span class="badge gold">étape ${idx + 1}/${route.path.length}</span>` : ""}</h2>
+    <p class="muted">${esc(zoneName(d.sa))}${route?.mine && idx === 0 ? " · entrée de la mine (extérieur)" : ""} · ${(d.r[io] || []).length} ${esc(DB.resources[io].n)}${others.length ? ` · aussi : ${others.join(", ")}` : ""}</p>
+    ${where ? `<p class="mine-exit">${where}</p>` : ""}
     <canvas class="mapview" width="1000" height="560"></canvas>
-    <div class="legend"><span><i style="background:#fbbf24"></i>${esc(DB.resources[io].n)}</span><span><i style="background:#22d3ee"></i>autre ressource</span><span><i style="background:#2b3654"></i>case praticable</span><span><i style="background:#151b2e"></i>obstacle</span>
+    <div class="legend"><span><i style="background:#fbbf24"></i>${esc(DB.resources[io].n)}</span><span><i style="background:#22d3ee"></i>autre ressource</span>${marks.length ? `<span><i style="background:#34d399"></i>sortie à prendre</span><span><i style="background:#166534"></i>autre sortie</span>` : ""}<span><i style="background:#2b3654"></i>case praticable</span><span><i style="background:#151b2e"></i>obstacle</span>
     ${idx >= 0 ? `<span style="margin-left:auto">${idx > 0 ? `<button class="small" data-step="${idx - 1}">← étape ${idx}</button>` : ""} ${idx < route.path.length - 1 ? `<button class="small" data-step="${idx + 1}">étape ${idx + 2} →</button>` : ""}</span>` : ""}</div>`;
   panel.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => showMap(panel, route.path[Number(b.dataset.step)].id, io, route)));
-  drawIso(panel.querySelector("canvas"), d, io);
+  drawIso(panel.querySelector("canvas"), d, io, marks);
 }
 
-export function drawIso(cv, d, io) {
+// marks : sorties à signaler [{ cell, main }] (main = celle à prendre)
+export function drawIso(cv, d, io, marks = []) {
   const ctx = cv.getContext("2d");
   const W = d.w, H = d.h;
   const cw = cv.width / (W + 0.5), ch = cw / 2;
   cv.height = Math.ceil(ch * (H + 1));
   const mine = new Set(d.r[io] || []);
   const other = new Set(Object.entries(d.r).filter(([k]) => k !== String(io)).flatMap(([, v]) => v));
+  const exitMain = new Set(marks.filter((m) => m.main).map((m) => m.cell)), exitOther = new Set(marks.filter((m) => !m.main).map((m) => m.cell));
   const row = 2 * W - 1;
   for (let i = 0; i < d.mv.length; i++) {
     const line = Math.floor(i / row), col = i % row;
@@ -272,6 +317,7 @@ export function drawIso(cv, d, io) {
     const mv = d.mv[i];
     let fill = mv === "x" ? null : mv === "0" ? "#151b2e" : "#2b3654";
     if (mine.has(i)) fill = "#fbbf24"; else if (other.has(i)) fill = "#22d3ee";
+    if (exitMain.has(i)) fill = "#34d399"; else if (exitOther.has(i)) fill = "#166534";
     if (!fill) continue;
     ctx.beginPath();
     ctx.moveTo(cx, cy - ch / 2); ctx.lineTo(cx + cw / 2, cy); ctx.lineTo(cx, cy + ch / 2); ctx.lineTo(cx - cw / 2, cy); ctx.closePath();
@@ -280,6 +326,10 @@ export function drawIso(cv, d, io) {
     if (mine.has(i)) {
       ctx.fillStyle = "#0a0e1a"; ctx.font = `bold ${Math.round(ch * 0.55)}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("★", cx, cy);
+    }
+    if (exitMain.has(i)) {
+      ctx.save(); ctx.strokeStyle = "#34d399"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, cw * 0.9, 0, 7); ctx.stroke(); ctx.restore();
     }
   }
 }

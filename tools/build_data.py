@@ -250,6 +250,40 @@ def main(raw, out):
                            "x": m.get("x"), "y": m.get("y"), "sa": sa, "mv": mv,
                            "r": found}, f, separators=(",", ":"))
 
+    # Salles de passage des mines (sans ressource) : détail pour montrer la sortie à prendre.
+    # Graphe des passages : site/data/links.json (tools/import_starloco_zones.py).
+    links_path = os.path.join(out, "links.json")
+    if os.path.exists(links_path):
+        links = json.load(open(links_path))["maps"]
+        indoor = lambda i: i in world and not world[i].get("o")
+        adj = collections.defaultdict(set)
+        for a, v in links.items():
+            for _, b, _ in v["l"]:
+                if indoor(a) and indoor(str(b)):
+                    adj[a].add(str(b)); adj[str(b)].add(a)
+        todo = [mid for mid, w in world.items() if w.get("r") and not w.get("o")]
+        seen = set(todo)
+        while todo:
+            a = todo.pop()
+            for b in adj[a]:
+                if b not in seen:
+                    seen.add(b); todo.append(b)
+        # Entrées extérieures des mines (cartes d'où part un passage vers une salle)
+        seen |= {a for a, v in links.items() if a in world and world[a].get("o") and any(str(b) in seen for _, b, _ in v["l"])}
+        extra = 0
+        for mid in seen:
+            dst = os.path.join(out, "maps", f"{mid}.json")
+            if world[mid].get("r") or mid not in plain or mid not in meta:
+                continue
+            cs = cells(plain[mid])
+            mv = "".join(str(c["movement"]) if c["active"] else "x" for c in cs)
+            m = MA["m"][mid]
+            with open(dst, "w") as f:
+                json.dump({"id": int(mid), "w": meta[mid]["width"], "h": meta[mid]["height"],
+                           "x": m.get("x"), "y": m.get("y"), "sa": m.get("sa"), "mv": mv, "r": {}}, f, separators=(",", ":"))
+            extra += 1
+        print(f"salles de passage   {extra:6d}")
+
     for io in list(resources):
         resources[io]["maps"] = len(harvest.get(io, []))
         resources[io]["total"] = sum(c for _, c in harvest.get(io, []))

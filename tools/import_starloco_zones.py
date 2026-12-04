@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Monstres par sous-zone, pour la fenêtre Monstres de l'overlay.
+"""Monstres par sous-zone (fenêtre Monstres de l'overlay) et plan des mines.
 
 Les fichiers du client Retro ne disent pas où vivent les monstres (le serveur gère les
 apparitions). On s'appuie sur la base de l'émulateur libre StarLoco
@@ -14,6 +14,14 @@ Produit site/data/zones.json :
     {"source": "StarLoco", "subareas": {"<idSousZone>": [idMonstre, …]}}
 (monstres triés par nombre de cartes de la sous-zone où ils apparaissent).
 La sous-zone de chaque carte vient des fichiers du client (site/data/world.json).
+
+Produit aussi site/data/links.json, les passages entre cartes intérieures (mines,
+souterrains) : toutes les salles d'une mine portent les coordonnées de leur entrée, seul
+ce graphe permet de dire par quelle sortie aller d'une salle à l'autre. Table
+`scripted_cells` (action 0 = téléportation « carte,cellule ») :
+    {"source": "StarLoco", "maps": {"<idCarte>": {"w": 15, "h": 17, "l": [[cellule, idCarteDestination, celluleArrivée], …]}}}
+Les cartes extérieures n'y figurent qu'avec leurs passages vers l'intérieur (entrées).
+Relancez ensuite tools/build_data.py pour produire le détail des salles sans ressource.
 """
 import collections, datetime, json, os, re, sys, urllib.request
 
@@ -67,6 +75,8 @@ def monsters_of(field):
 
 def load(folder):
     maps = {}  # id -> (liste monstres, sous-zone StarLoco)
+    global SIZES, TELEPORTS
+    SIZES, TELEPORTS = {}, {}
     for name in FILES:
         path = os.path.join(folder, name)
         if not os.path.exists(path):
@@ -78,6 +88,7 @@ def load(folder):
                 v, i = sql_values(s, i)
                 sa = v[9].split(",")
                 maps[int(v[0])] = (monsters_of(v[7]), int(sa[2]) if len(sa) > 2 and sa[2].lstrip("-").isdigit() else None)
+                SIZES[int(v[0])] = (int(v[2]), int(v[3]))
                 while i < len(s) and s[i] in ", \n":
                     if s[i] == ",":
                         i += 1
@@ -90,7 +101,9 @@ def load(folder):
             if mon:
                 old = maps.get(int(m.group(2)), ([], None))
                 maps[int(m.group(2))] = (monsters_of(mon.group(1)), old[1])
-        print(f"  {name} : {len(maps)} cartes")
+        for m in re.finditer(r"INSERT INTO `scripted_cells` VALUES \((\d+), (\d+), 0, -?\d+, '(\d+),(\d+)[^']*', '([^']*)'\)", s):
+            TELEPORTS[(int(m.group(1)), int(m.group(2)))] = (int(m.group(3)), int(m.group(4)))
+        print(f"  {name} : {len(maps)} cartes, {len(TELEPORTS)} passages")
     return maps
 
 
@@ -124,6 +137,27 @@ def main():
     with open(dst, "w") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"{len(subareas)} sous-zones avec monstres -> {os.path.normpath(dst)} ({os.path.getsize(dst)//1024} Ko)")
+
+    # Passages vers / entre cartes intérieures
+    indoor = lambda i: str(i) in world and not world[str(i)].get("o")
+    links = collections.defaultdict(list)
+    for (src, cell), (dst_map, dst_cell) in sorted(TELEPORTS.items()):
+        if str(dst_map) not in world or str(src) not in world or src == dst_map:
+            continue
+        if indoor(src) or indoor(dst_map):
+            links[src].append([cell, dst_map, dst_cell])
+    lmaps = {}
+    for mid, l in sorted(links.items()):
+        w, h = SIZES.get(mid, (15, 17))
+        lmaps[str(mid)] = {"w": w, "h": h, "l": l}
+    for mid in {d for l in links.values() for _, d, _ in l}:  # taille des salles sans sortie connue
+        if str(mid) not in lmaps:
+            w, h = SIZES.get(mid, (15, 17))
+            lmaps[str(mid)] = {"w": w, "h": h, "l": []}
+    dst = os.path.join(ROOT, "site", "data", "links.json")
+    with open(dst, "w") as f:
+        json.dump({"source": "StarLoco", "imported": out["imported"], "maps": lmaps}, f, separators=(",", ":"))
+    print(f"{len(lmaps)} cartes avec passages -> {os.path.normpath(dst)} ({os.path.getsize(dst)//1024} Ko)")
 
 
 if __name__ == "__main__":
