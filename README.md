@@ -106,6 +106,10 @@ python3 tools/import_abrak_drops.py probe
 ```
 
 ```bash
+python3 tools/import_abrak_drops.py fetch
+```
+
+```bash
 python3 tools/import_abrak_drops.py convert
 ```
 
@@ -113,13 +117,11 @@ python3 tools/import_abrak_drops.py convert
 sudo ./install.sh
 ```
 
-La première commande enregistre les réponses brutes dans `raw/abrak/`, la deuxième produit
-`site/data/drops.json`, la troisième reconstruit le conteneur. Les taux apparaissent alors
-sur les fiches des monstres et des objets (« Lâché par »).
-
-Le format exact de l'API d'abrak.fr n'a pas pu être vérifié (elle refuse les accès depuis
-l'environnement de développement) : si `convert` ne reconnaît rien, envoyez un fichier de
-`raw/abrak/` pour adapter le script.
+`probe` récupère l'index d'abrak, `fetch` télécharge les drops de chaque monstre (quelques
+minutes, le script attend 0,3 s entre deux requêtes pour ménager leur serveur), `convert`
+produit `site/data/drops.json`, et `install.sh` reconstruit le conteneur. Les taux
+apparaissent sur les fiches des monstres (taux, maximum par combat, taux fixe) et des objets
+(« Lâché par »). Relancez les quatre commandes pour rafraîchir les chiffres.
 
 ## Régénérer les données (facultatif, sur un PC)
 

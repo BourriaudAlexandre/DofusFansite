@@ -163,7 +163,7 @@ function item(id) {
         ${it.c ? `<div class="panel"><h2>Conditions</h2><p>${esc(it.c)}</p></div>` : ""}
         ${harvest.length ? `<div class="panel"><h2>Récolte</h2>${harvest.map((io) => `<p><a href="#/ressource/${io}">${esc(DB.resources[io].n)}</a> — ${esc(jobName(DB.resources[io].j))}, ${fmt(DB.resources[io].total)} emplacements sur ${fmt(DB.resources[io].maps)} cartes. <a href="#/ressource/${io}">Voir les trajets →</a></p>`).join("")}</div>` : ""}
         ${drops.length ? `<div class="panel"><h2>Lâché par</h2><table><thead><tr><th>Monstre</th><th class="num">Taux</th></tr></thead><tbody>
-          ${drops.sort((a, b) => (b.p ?? 0) - (a.p ?? 0)).map((d) => `<tr><td>${monsterLink(d.m)}</td><td class="num">${d.p != null ? d.p + " %" : "?"}</td></tr>`).join("")}</tbody></table>
+          ${drops.sort((a, b) => (b.p ?? 0) - (a.p ?? 0)).map((d) => `<tr><td>${monsterLink(d.m)} <small class="lvl">${lvlRange(d.m)}</small></td><td class="num">${rate(d)}</td></tr>`).join("")}</tbody></table>
           <p class="muted"><small>Taux de drop : ${esc(DB.drops?.source ?? "import")}</small></p></div>` : ""}
       </div>
       <div>
@@ -236,6 +236,16 @@ function monsters(params) {
   });
 }
 
+function rate(d) {
+  if (d.p == null) return "?";
+  const v = d.p >= 1 ? d.p.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) : d.p.toLocaleString("fr-FR", { maximumSignificantDigits: 3 });
+  return `${v} %${d.fix ? ' <span class="badge" title="Taux fixe, non influencé par la prospection">fixe</span>' : ""}`;
+}
+function lvlRange(id) {
+  const g = DB.monster.get(id)?.gr || [];
+  return g.length ? `niv. ${g[0].l}${g.length > 1 ? "–" + g[g.length - 1].l : ""}` : "";
+}
+
 const RES = ["Neutre", "Terre", "Feu", "Eau", "Air", "Esq. PA", "Esq. PM"];
 function monster(id) {
   const m = DB.monster.get(id);
@@ -252,8 +262,8 @@ function monster(id) {
         <p class="muted"><small>Résistances élémentaires en % ; esquives PA / PM.</small></p>
       </div>
       <div class="panel"><h2>Butin</h2>
-        ${drops.length ? `<table><thead><tr><th>Objet</th><th class="num">Taux</th>${drops.some((d) => d.pp) ? "<th class='num'>Prospection</th>" : ""}</tr></thead><tbody>
-          ${drops.sort((a, b) => (b.p ?? 0) - (a.p ?? 0)).map((d) => `<tr><td>${itemLink(d.i)}</td><td class="num">${d.p != null ? d.p + " %" : "?"}</td>${drops.some((x) => x.pp) ? `<td class="num">${d.pp ?? ""}</td>` : ""}</tr>`).join("")}</tbody></table>
+        ${drops.length ? `<table><thead><tr><th>Objet</th><th class="num">Taux</th><th class="num">Max / combat</th></tr></thead><tbody>
+          ${drops.sort((a, b) => (b.p ?? 0) - (a.p ?? 0)).map((d) => `<tr><td>${itemLink(d.i)}</td><td class="num">${rate(d)}</td><td class="num">${d.max ?? "∞"}</td></tr>`).join("")}</tbody></table>
           <p class="muted"><small>Taux de drop : ${esc(DB.drops.source ?? "import")}</small></p>`
           : `<p class="muted">Les fichiers du client Retro ne contiennent pas les drops (ils sont gérés par le serveur).
              Importez les taux d'abrak.fr avec <code>tools/import_abrak_drops.py</code> (voir le README).</p>`}

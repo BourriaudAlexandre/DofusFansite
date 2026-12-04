@@ -10,18 +10,21 @@ depuis votre connexion à la maison (par exemple sur le Raspberry Pi).
 Étape 1 — récupérer l'index (liste des objets / monstres d'abrak) :
     python3 tools/import_abrak_drops.py probe
 
-Étape 2 — trouver l'adresse qui renvoie les drops d'un monstre ou d'un objet :
-    python3 tools/import_abrak_drops.py discover
-  -> essaie plusieurs adresses possibles et affiche ce qui répond.
+Étape 2 — télécharger les drops de tous les monstres (environ 0,3 s par monstre) :
+    python3 tools/import_abrak_drops.py fetch
 
-Étape 3 — télécharger les drops de tous les monstres, avec l'adresse trouvée :
-    python3 tools/import_abrak_drops.py fetch "/5/drop/{type}/{id}"
-
-Étape 4 — convertir en site/data/drops.json :
+Étape 3 — convertir en site/data/drops.json :
     python3 tools/import_abrak_drops.py convert
 
+(En cas de changement de leur API : « discover » essaie plusieurs adresses
+possibles, et « fetch "<adresse>" » permet d'en imposer une.)
+
 Format produit (lu par le site) :
-    {"source": "abrak.fr", "monsters": {"<idMonstre>": [{"i": idObjet, "p": pourcentage, "pp": seuilProspection}]}}
+    {"source": "abrak.fr", "monsters": {"<idMonstre>": [{"i": idObjet, "p": pourcentage, "max": maxParCombat, "fix": 1}]}}
+
+Réponse d'abrak pour GET /api/pages/encyclopedia/5/drop/<id>/monster (une entrée par objet) :
+    {"taux": "100", "mob": 45, "item": 12804, "max_combat": 1, "is_fix_rate": 1,
+     "taux_computed": "0.01%", "item_template": {...}}
 """
 import glob, json, os, sys, time, urllib.request
 
@@ -96,7 +99,10 @@ def discover():
         print("\nAucune adresse trouvée : regardez l'onglet Réseau du navigateur (voir README).")
 
 
-def fetch(pattern, kind="monster"):
+DROP_URL = "/5/drop/{id}/{type}"
+
+
+def fetch(pattern=DROP_URL, kind="monster"):
     ents = index_entries(kind)
     print(f"{len(ents)} {kind}s à récupérer avec {pattern}")
     os.makedirs(RAW, exist_ok=True)
@@ -129,60 +135,62 @@ def find_ids(o, keys):
             yield from find_ids(v, keys)
 
 
-MONSTER_KEYS = ("monster_id", "monsterId", "mob_id", "monster")
-ITEM_KEYS = ("item_id", "itemId", "template_id", "objet_id", "item")
-RATE_KEYS = ("percent", "rate", "chance", "taux", "drop_rate", "pourcentage", "pct")
-PP_KEYS = ("prospecting", "prospection", "pp", "threshold", "seuil")
+def pct(v):
+    """'0.01%' -> 0.01 ; '100%' -> 100.0"""
+    try:
+        return float(str(v).replace("%", "").replace(",", ".").strip())
+    except ValueError:
+        return None
 
 
-def pick(d, keys):
-    for k in keys:
-        v = d.get(k)
-        if isinstance(v, dict):
-            v = v.get("id")
-        if v is not None:
-            return v
-    return None
-
-
-def walk(o, parent_monster=None):
-    """Parcourt une réponse JSON et en extrait (monstre, objet, taux, pp)."""
+def records(o):
+    """Toutes les entrées {mob, item, ...} d'une réponse, où qu'elles soient."""
     if isinstance(o, dict):
-        m = pick(o, MONSTER_KEYS) or parent_monster
-        i, p = pick(o, ITEM_KEYS), pick(o, RATE_KEYS)
-        if m is not None and i is not None and p is not None:
-            yield int(m), int(i), float(p), pick(o, PP_KEYS)
-        for v in o.values():
-            yield from walk(v, m)
+        if "mob" in o and "item" in o:
+            yield o
+        else:
+            for v in o.values():
+                yield from records(v)
     elif isinstance(o, list):
         for v in o:
-            yield from walk(v, parent_monster)
+            yield from records(v)
 
 
 def convert():
     out = {}
-    for path in sorted(glob.glob(os.path.join(RAW, "monster_*.json"))):
-        data = json.load(open(path))
-        default_m = None
-        base = os.path.basename(path)
-        if base.startswith("monster_"):
-            default_m = int(base[8:-5])
-        for m, i, p, pp in walk(data, default_m):
+    files = sorted(glob.glob(os.path.join(RAW, "monster_*.json")))
+    if not files:
+        sys.exit("Aucun fichier raw/abrak/monster_*.json : lancez d'abord « fetch ».")
+    for path in files:
+        for r in records(json.load(open(path))):
+            try:
+                m, i = int(r["mob"]), int(r["item"])
+            except (TypeError, ValueError):
+                continue
             lst = out.setdefault(str(m), [])
-            if not any(d["i"] == i for d in lst):
-                e = {"i": i, "p": round(p, 3)}
-                if pp:
-                    e["pp"] = int(pp)
-                lst.append(e)
+            if any(d["i"] == i for d in lst):
+                continue
+            e = {"i": i}
+            p = pct(r.get("taux_computed"))
+            if p is not None:
+                e["p"] = p
+            mx = r.get("max_combat")
+            if mx not in (None, "", "∞"):
+                try:
+                    e["max"] = int(mx)
+                except ValueError:
+                    pass
+            if str(r.get("is_fix_rate")) == "1":
+                e["fix"] = 1
+            lst.append(e)
     if not out:
-        sys.exit("Aucun drop reconnu dans raw/abrak/*.json : le format de l'API a dû changer. "
-                 "Envoyez un fichier de raw/abrak pour adapter le script.")
+        sys.exit("Aucun drop reconnu dans raw/abrak/monster_*.json : envoyez un de ces fichiers pour adapter le script.")
     dest = os.path.join(ROOT, "site", "data", "drops.json")
     with open(dest, "w") as f:
         json.dump({"source": "abrak.fr", "imported": time.strftime("%Y-%m-%d"), "monsters": out},
                   f, ensure_ascii=False, separators=(",", ":"))
     print(f"{sum(len(v) for v in out.values())} drops pour {len(out)} monstres -> {dest}")
-    print("Relancez ensuite : sudo ./install.sh  (pour reconstruire le conteneur)")
+    print("Reconstruisez ensuite le conteneur : sudo ./install.sh")
 
 
 if __name__ == "__main__":
@@ -191,8 +199,8 @@ if __name__ == "__main__":
         probe()
     elif cmd == "discover":
         discover()
-    elif cmd == "fetch" and len(sys.argv) > 2:
-        fetch(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "monster")
+    elif cmd == "fetch":
+        fetch(sys.argv[2] if len(sys.argv) > 2 else DROP_URL, sys.argv[3] if len(sys.argv) > 3 else "monster")
     elif cmd == "convert":
         convert()
     else:
