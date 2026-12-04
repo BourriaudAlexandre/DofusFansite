@@ -1,6 +1,6 @@
 // Fenêtre « Monstres » de l'overlay : monstres de la sous-zone où l'on se trouve
 // (déduite des coordonnées lues à l'écran), recherche, et fiche avec taux de drop.
-import { DB, loadAll, esc, fmt, norm, itemIcon, sprite, zoneName } from "./data.js";
+import { DB, loadAll, esc, fmt, norm, itemIcon, sprite, zoneName, clean } from "./data.js";
 
 const main = document.getElementById("ov-main");
 const statusEl = document.getElementById("status");
@@ -69,7 +69,7 @@ function renderList() {
   let hint = "";
   if (!q && !list.length) {
     hint = !hasZones
-      ? `<p class="ov-muted">La liste des monstres par zone n'est pas encore importée (<code>tools/import_abrak_zones.py</code>). Cherchez un monstre par son nom.</p>`
+      ? `<p class="ov-muted">La liste des monstres par zone n'est pas installée (<code>tools/import_starloco_zones.py</code>). Cherchez un monstre par son nom.</p>`
       : sa != null ? `<p class="ov-muted">Aucun monstre connu dans cette zone. Cherchez par nom.</p>` : `<p class="ov-muted">Cherchez un monstre par son nom.</p>`;
   }
   main.innerHTML = `${zoneLine}
@@ -97,6 +97,7 @@ function renderMonster() {
       <td class="num">${rate(d)}${d.fix ? ' <small title="Taux fixe">fixe</small>' : ""}</td><td class="num mx" title="Maximum par combat">${d.max ?? "∞"}</td></tr>`).join("")}</tbody></table>
       <small class="ov-muted">Taux : ${esc(DB.drops?.source ?? "")} · dernière colonne : max / combat</small>`
       : `<p class="ov-muted">${DB.drops ? "Aucun butin connu." : "Taux de drop non importés (tools/import_abrak_drops.py)."}</p>`}
+    ${DB.zones ? `<div class="ov-sec">Zones</div><p class="ov-zones">${(DB.monsterZones.get(m.id) || []).map((z) => `<span${z === sa ? ' class="here"' : ""}>${esc(clean(DB.world.sa[z]?.n))}</span>`).join("") || '<span class="ov-muted">aucune connue</span>'}</p>` : ""}
     <div class="ov-sec">Grades</div>
     <table class="ov-tab res"><thead><tr><th>Niv.</th>${RES.map((r) => `<th>${r}</th>`).join("")}<th title="Esquive PA / PM">Esq.</th></tr></thead>
       <tbody>${m.gr.map((g) => `<tr><td>${g.l ?? ""}</td>${(g.r || []).slice(0, 5).map((v) => `<td class="${v < 0 ? "neg" : v >= 30 ? "hi" : ""}">${v}%</td>`).join("")}<td>${(g.r || [])[5] ?? ""}/${(g.r || [])[6] ?? ""}</td></tr>`).join("")}</tbody></table>`;

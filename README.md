@@ -26,6 +26,7 @@ Ankama sur son CDN :
 | Liste des cartes | manifeste du client Retro sur le CDN du launcher Ankama |
 | Sprites des monstres, carte du monde | client Retro officiel (CDN du launcher Ankama), voir `tools/client/README.md` |
 | Taux de drop | **abrak.fr** (import facultatif, voir plus bas) |
+| Monstres par zone | base de l'émulateur libre **StarLoco** (table `maps`, relevés des serveurs officiels ; indicatif), `tools/import_starloco_zones.py` |
 
 Les fichiers de cartes de Retro sont chiffrés : la clé de chaque carte est normalement
 envoyée par le serveur de jeu. `tools/crack3.py` retrouve ces clés en s'appuyant sur la
@@ -117,8 +118,9 @@ de la mémoire ou du réseau. Elle affiche la page `overlay.html` du Grimoire (s
 - Le jeu doit être en mode fenêtré ou plein écran fenêtré.
 - **Fenêtre Monstres** (à gauche, **F6** pour l'afficher/masquer) : recherche d'un monstre
   par son nom, fiche avec taux de drop, grades et résistances. Avec la lecture des coordonnées,
-  elle détecte la sous-zone où vous êtes et propose d'abord ses monstres — à condition d'avoir
-  importé la liste des monstres par zone (`python3 tools/import_abrak_zones.py`, en cours).
+  elle détecte la sous-zone où vous êtes et propose d'abord ses monstres (liste
+  `site/data/zones.json`, tirée de la base StarLoco ; `python3 tools/import_starloco_zones.py`
+  la régénère).
 - Sur le site, chaque trajet a un lien « Suivre en overlay ↗ » (fenêtre compacte dans le navigateur).
 
 Vérifiez les règles de votre serveur de jeu sur les logiciels tiers.

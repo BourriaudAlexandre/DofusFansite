@@ -19,11 +19,18 @@ export async function loadAll() {
   DB.drops = (await json("drops.json", true)) || null;
   DB.worldmaps = (await json("worldmap.json", true)) || {};
   DB.setbonus = (await json("setbonus.json", true)) || null;
-  // Monstres par sous-zone (tools/import_abrak_zones.py), optionnel
+  // Monstres par sous-zone (tools/import_starloco_zones.py), optionnel
   DB.zones = (await json("zones.json", true)) || null;
 
   DB.item = new Map(DB.items.map((it) => [it.id, it]));
   DB.monster = new Map(DB.monsters.map((m) => [m.id, m]));
+  // Monstre -> sous-zones où il apparaît
+  DB.monsterZones = new Map();
+  for (const [sa, ids] of Object.entries(DB.zones?.subareas || {}))
+    for (const id of ids) {
+      if (!DB.monsterZones.has(id)) DB.monsterZones.set(id, []);
+      DB.monsterZones.get(id).push(Number(sa));
+    }
   // Objet récolté -> types de ressources (ex. Bois d'Érable -> Érable)
   DB.harvestOf = new Map();
   for (const [io, r] of Object.entries(DB.resources)) {
@@ -80,7 +87,7 @@ export function craftLevel(nIngredients) {
   return { 3: 10, 4: 20, 5: 40, 6: 60, 7: 80, 8: 100 }[nIngredients] ?? 100;
 }
 
-const clean = (n) => String(n ?? "?").replace(/^\/\/+/, "").trim();
+export const clean = (n) => String(n ?? "?").replace(/^\/\/+/, "").trim();
 export function zoneName(sa) {
   const s = DB.world.sa[sa];
   if (!s) return "?";

@@ -111,3 +111,6 @@ html, body { margin: 0; height: 100%; background: transparent; color: var(--text
 .ov-tab.res td.neg { color: var(--red); }
 .ov-tab.res td.hi { color: var(--green); }
 .ov code { font-size: 11px; }
+.ov-zones { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.ov-zones span { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.06); }
+.ov-zones span.here { background: rgba(232,180,80,.25); color: #f3d38a; }

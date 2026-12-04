@@ -1,6 +1,6 @@
 // Grimoire Retro : routeur et pages de l'encyclopédie.
 import { DB, loadAll, CATEGORIES, EQUIP_CATS, typeName, typeCat, jobName, craftLevel,
-  norm, esc, fmt, itemLink, itemIcon, jobIcon, monsterLink, sprite } from "./data.js";
+  norm, esc, fmt, itemLink, itemIcon, jobIcon, monsterLink, sprite, clean } from "./data.js";
 import { renderAtelier, addToAtelier, updateBadge, state as atelier } from "./atelier.js";
 import { renderResources, renderResource } from "./harvest.js";
 
@@ -335,7 +335,24 @@ function monster(id) {
           : `<p class="muted">Les fichiers du client Retro ne contiennent pas les drops (ils sont gérés par le serveur).
              Importez les taux d'abrak.fr avec <code>tools/import_abrak_drops.py</code> (voir le README).</p>`}
       </div>
-    </div>`;
+    </div>
+    ${zonesPanel(id)}`;
+}
+
+// Sous-zones où le monstre apparaît, groupées par zone
+function zonesPanel(id) {
+  if (!DB.zones) return "";
+  const sas = DB.monsterZones.get(id) || [];
+  if (!sas.length) return `<div class="panel"><h2>Où le trouver</h2><p class="muted">Aucune zone connue (monstre de donjon, d'événement ou d'invocation ?).</p></div>`;
+  const byArea = new Map();
+  for (const sa of sas) {
+    const a = clean(DB.world.a[DB.world.sa[sa]?.a]?.n);
+    if (!byArea.has(a)) byArea.set(a, []);
+    byArea.get(a).push(clean(DB.world.sa[sa]?.n));
+  }
+  return `<div class="panel"><h2>Où le trouver</h2><div class="zone-list">
+    ${[...byArea].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([a, l]) => `<p><b>${esc(a)}</b> — ${l.sort((x, y) => x.localeCompare(y, "fr")).map(esc).join(", ")}</p>`).join("")}</div>
+    <p class="muted"><small>Apparitions d'après la base de l'émulateur StarLoco (relevés des serveurs officiels) : indicatif.</small></p></div>`;
 }
 
 function sets(params) {
