@@ -19,11 +19,15 @@ SRC = os.path.join(ROOT, "raw", "wiki-abrak")
 
 
 def fetch():
+    # Dépôt public : ne jamais demander d'identifiants (échoue proprement s'il est privé)
+    os.environ["GIT_TERMINAL_PROMPT"] = "0"
     if os.path.isdir(os.path.join(SRC, ".git")):
         subprocess.run(["git", "-C", SRC, "pull", "--ff-only", "-q"], check=True)
     else:
         os.makedirs(os.path.dirname(SRC), exist_ok=True)
-        subprocess.run(["git", "clone", "--depth", "1", "-q", REPO, SRC], check=True)
+        r = subprocess.run(["git", "clone", "--depth", "1", "-q", REPO, SRC])
+        if r.returncode:
+            sys.exit("Impossible de cloner " + REPO + " : le dépôt est sans doute privé ou a été renommé.")
     print("Sources du wiki dans", os.path.normpath(SRC))
 
 
