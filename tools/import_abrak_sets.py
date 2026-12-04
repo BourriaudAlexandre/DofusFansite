@@ -1,46 +1,48 @@
 #!/usr/bin/env python3
 """Importe les panoplies listées sur le wiki d'abrak.fr.
 
-wiki.abrak.fr refuse les serveurs cloud : lancez ce script depuis chez vous (Pi).
+Le wiki (https://wiki.abrak.fr) est un site Docusaurus dont les sources sont
+publiques : https://github.com/Miht42-pro/wiki-abrak. On lit directement les
+fichiers sources des pages « exclusif/panoplie/liste/panoplies-*.mdx ».
 
-Étape 1 — télécharger les 4 pages de liste :
+Étape 1 — récupérer (ou mettre à jour) les sources du wiki :
     python3 tools/import_abrak_sets.py fetch
-Étape 2 — afficher la structure d'une panoplie (à envoyer pour finaliser l'analyse) :
+Étape 2 — afficher les fichiers trouvés et le début d'une page (à envoyer pour
+finaliser l'analyse) :
     python3 tools/import_abrak_sets.py show
 """
-import html, os, re, sys, urllib.request
+import glob, os, subprocess, sys
 
-PAGES = ["panoplies-1-50", "panoplies-51-100", "panoplies-101-150", "panoplies-151-200"]
-BASE = "https://wiki.abrak.fr/exclusif/panoplie/liste/"
+REPO = "https://github.com/Miht42-pro/wiki-abrak.git"
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-RAW = os.path.join(ROOT, "raw", "abrak", "wiki")
-HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux aarch64) GrimoireRetro/1.0", "Accept": "text/html"}
+SRC = os.path.join(ROOT, "raw", "wiki-abrak")
 
 
 def fetch():
-    os.makedirs(RAW, exist_ok=True)
-    for p in PAGES:
-        req = urllib.request.Request(BASE + p, headers=HEADERS)
-        data = urllib.request.urlopen(req, timeout=30).read()
-        with open(os.path.join(RAW, p + ".html"), "wb") as f:
-            f.write(data)
-        print(f"{p}: {len(data)} octets")
+    if os.path.isdir(os.path.join(SRC, ".git")):
+        subprocess.run(["git", "-C", SRC, "pull", "--ff-only", "-q"], check=True)
+    else:
+        os.makedirs(os.path.dirname(SRC), exist_ok=True)
+        subprocess.run(["git", "clone", "--depth", "1", "-q", REPO, SRC], check=True)
+    print("Sources du wiki dans", os.path.normpath(SRC))
+
+
+def set_pages():
+    files = glob.glob(os.path.join(SRC, "**", "*panopli*"), recursive=True)
+    return sorted(f for f in files if os.path.isfile(f))
 
 
 def show():
-    path = os.path.join(RAW, PAGES[0] + ".html")
-    s = open(path, encoding="utf-8", errors="replace").read()
-    # Contenu principal sans scripts ni styles
-    s = re.sub(r"(?is)<(script|style|svg|head)[^>]*>.*?</\1>", "", s)
-    body = re.search(r"(?is)<main[^>]*>(.*)</main>", s) or re.search(r"(?is)<body[^>]*>(.*)</body>", s)
-    s = body.group(1) if body else s
-    # Repère la première panoplie : premier titre qui contient « Panoplie »
-    m = re.search(r"(?is)<h[1-6][^>]*>[^<]*panoplie", s)
-    start = m.start() if m else 0
-    chunk = s[start:start + 6000]
-    chunk = re.sub(r'\s(class|style|id|data-[\w-]+)="[^"]*"', lambda x: x.group(0) if x.group(1) == "class" else "", chunk)
-    chunk = re.sub(r"\s+", " ", chunk)
-    print(html.unescape(chunk))
+    files = set_pages()
+    if not files:
+        sys.exit("Aucun fichier « panoplie » trouvé : lancez d'abord « fetch ».")
+    print(f"{len(files)} fichiers :")
+    for f in files[:40]:
+        print("  ", os.path.relpath(f, SRC), os.path.getsize(f), "octets")
+    page = next((f for f in files if "1-50" in f), files[0])
+    print("\n===== début de", os.path.relpath(page, SRC), "=====")
+    with open(page, encoding="utf-8", errors="replace") as fh:
+        print(fh.read(4000))
 
 
 if __name__ == "__main__":
