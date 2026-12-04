@@ -12,22 +12,64 @@ const DEFAULTS = {
   server: '',
   bounds: { width: 340, height: 640 },
   opacity: 0.95,
-  keys: { prev: 'F8', next: 'F9', click: 'F10', hide: 'F7' },
+  keys: { prev: 'F8', next: 'F9', click: 'F10', hide: 'F7', mon: 'F6' },
+  monsters: { enabled: true, bounds: { width: 300, height: 700 } },
   ocr: { enabled: false, region: null, threshold: 150, interval: 900, mode: 'auto' },
 };
 let cfg = load();
-let win = null, settingsWin = null, calibWin = null;
+let win = null, monWin = null, settingsWin = null, calibWin = null;
 let clickThrough = false;
 
 function load() {
   try {
     const c = JSON.parse(fs.readFileSync(SETTINGS, 'utf8'));
-    return { ...DEFAULTS, ...c, keys: { ...DEFAULTS.keys, ...c.keys }, ocr: { ...DEFAULTS.ocr, ...c.ocr } };
+    return { ...DEFAULTS, ...c, keys: { ...DEFAULTS.keys, ...c.keys }, ocr: { ...DEFAULTS.ocr, ...c.ocr }, monsters: { ...DEFAULTS.monsters, ...c.monsters } };
   } catch { return JSON.parse(JSON.stringify(DEFAULTS)); }
 }
 function save() { fs.mkdirSync(path.dirname(SETTINGS), { recursive: true }); fs.writeFileSync(SETTINGS, JSON.stringify(cfg, null, 2)); }
 
-// --- Fenêtre principale ----------------------------------------------------------
+// --- Fenêtres au premier plan -------------------------------------------------------
+function overlayWindow(bounds, title) {
+  const w = new BrowserWindow({
+    ...bounds, minWidth: 240, minHeight: 300,
+    frame: false, transparent: true, alwaysOnTop: true, skipTaskbar: false, resizable: true,
+    title, backgroundColor: '#00000000',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  w.setAlwaysOnTop(true, 'screen-saver');
+  w.setOpacity(cfg.opacity);
+  w.webContents.setWindowOpenHandler(({ url }) => { require('electron').shell.openExternal(url); return { action: 'deny' }; });
+  w.webContents.on('did-fail-load', (_e, code, desc, url) => {
+    if (url.startsWith('file:')) return;
+    w.loadFile(path.join(__dirname, 'ui', 'offline.html'), { query: { server: cfg.server, err: desc } });
+  });
+  return w;
+}
+
+// Fenêtre « Monstres » (monstres de la zone, taux de drop)
+function createMonsters() {
+  if (monWin && !monWin.isDestroyed()) return;
+  // Première ouverture : à gauche de l'écran principal (bande noire d'un jeu en 4/3)
+  if (cfg.monsters.bounds.x == null) {
+    const wa = screen.getPrimaryDisplay().workArea;
+    cfg.monsters.bounds = { ...cfg.monsters.bounds, x: wa.x + 8, y: wa.y + 40, height: Math.min(cfg.monsters.bounds.height, wa.height - 80) };
+  }
+  monWin = overlayWindow(cfg.monsters.bounds, 'Grimoire — Monstres');
+  const remember = () => { if (!monWin.isDestroyed()) { cfg.monsters.bounds = monWin.getBounds(); save(); } };
+  monWin.on('moved', remember); monWin.on('resized', remember);
+  monWin.on('closed', () => { monWin = null; });
+  loadMonsters();
+}
+function loadMonsters() {
+  if (!monWin || monWin.isDestroyed()) return;
+  if (!cfg.server) return monWin.loadFile(path.join(__dirname, 'ui', 'offline.html'), { query: { server: '', err: '' } });
+  monWin.loadURL(cfg.server.replace(/\/+$/, '') + '/monstres-overlay.html');
+}
+function syncMonsters() {
+  if (cfg.monsters.enabled) createMonsters();
+  else if (monWin && !monWin.isDestroyed()) monWin.close();
+}
+
 function createOverlay() {
   win = new BrowserWindow({
     ...cfg.bounds, minWidth: 260, minHeight: 300,
@@ -54,11 +96,13 @@ function loadOverlay() {
   win.loadURL(cfg.server.replace(/\/+$/, '') + '/overlay.html');
 }
 
-function send(ev, data) { if (win && !win.isDestroyed()) win.webContents.send(ev, data); }
+function send(ev, data) {
+  for (const w of [win, monWin]) if (w && !w.isDestroyed()) w.webContents.send(ev, data);
+}
 
 function setClickThrough(on) {
   clickThrough = on;
-  win.setIgnoreMouseEvents(on, { forward: true });
+  for (const w of [win, monWin]) if (w && !w.isDestroyed()) w.setIgnoreMouseEvents(on, { forward: true });
   send('clickthrough', on);
 }
 
@@ -71,6 +115,10 @@ function registerKeys() {
   reg(k.prev, () => send('hotkey', 'prev'));
   reg(k.click, () => setClickThrough(!clickThrough));
   reg(k.hide, () => (win.isVisible() ? win.hide() : win.showInactive()));
+  reg(k.mon, () => {
+    if (!monWin || monWin.isDestroyed()) { cfg.monsters.enabled = true; save(); return createMonsters(); }
+    monWin.isVisible() ? monWin.hide() : monWin.showInactive();
+  });
 }
 
 // --- Réglages et calibrage -----------------------------------------------------------
@@ -104,6 +152,11 @@ ipcMain.on('cmd', (e, cmd, arg) => {
     if (cmd === 'clickthrough') setClickThrough(!clickThrough);
     return;
   }
+  if (monWin && !monWin.isDestroyed() && e.sender === monWin.webContents) {
+    if (cmd === 'hide') monWin.hide();
+    if (cmd === 'clickthrough') setClickThrough(!clickThrough);
+    return;
+  }
   if (fromCalib(e)) {
     if (cmd === 'region' && arg) { cfg.ocr.region = { displayId: calibWin.displayId, ...arg }; cfg.ocr.enabled = true; save(); }
     calibWin.close(); calibWin = null;
@@ -113,18 +166,23 @@ ipcMain.on('cmd', (e, cmd, arg) => {
   if (fromSettings(e)) {
     if (cmd === 'save') {
       const reloadPage = arg.server !== cfg.server;
-      cfg = { ...cfg, ...arg, keys: { ...cfg.keys, ...arg.keys }, ocr: { ...cfg.ocr, ...arg.ocr } };
-      save(); registerKeys(); win.setOpacity(cfg.opacity);
-      if (reloadPage) loadOverlay();
+      cfg = { ...cfg, ...arg, keys: { ...cfg.keys, ...arg.keys }, ocr: { ...cfg.ocr, ...arg.ocr }, monsters: { ...cfg.monsters, ...arg.monsters } };
+      save(); registerKeys();
+      for (const w of [win, monWin]) if (w && !w.isDestroyed()) w.setOpacity(cfg.opacity);
+      syncMonsters();
+      if (reloadPage) { loadOverlay(); loadMonsters(); }
       settingsWin.webContents.send('config', cfg);
     }
     if (cmd === 'calibrate') openCalibration();
-    if (cmd === 'reload') loadOverlay();
+    if (cmd === 'reload') { loadOverlay(); loadMonsters(); }
     if (cmd === 'get') settingsWin.webContents.send('config', cfg);
   }
 });
 // La page « hors ligne » (fichier local) peut ouvrir les réglages
-ipcMain.on('offline', (e, cmd) => { if (win && e.sender === win.webContents && cmd === 'settings') openSettings(); });
+ipcMain.on('offline', (e, cmd) => {
+  const fromOverlay = [win, monWin].some((w) => w && !w.isDestroyed() && e.sender === w.webContents);
+  if (fromOverlay && cmd === 'settings') openSettings();
+});
 
 // --- Lecture des coordonnées ------------------------------------------------------------
 let busy = false, accepted = null, candidate = null, candCount = 0;
@@ -194,6 +252,7 @@ function startOcrLoop() {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   createOverlay();
+  syncMonsters();
   registerKeys();
   startOcrLoop();
   if (!cfg.server) openSettings();

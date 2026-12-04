@@ -19,6 +19,8 @@ export async function loadAll() {
   DB.drops = (await json("drops.json", true)) || null;
   DB.worldmaps = (await json("worldmap.json", true)) || {};
   DB.setbonus = (await json("setbonus.json", true)) || null;
+  // Monstres par sous-zone (tools/import_abrak_zones.py), optionnel
+  DB.zones = (await json("zones.json", true)) || null;
 
   DB.item = new Map(DB.items.map((it) => [it.id, it]));
   DB.monster = new Map(DB.monsters.map((m) => [m.id, m]));

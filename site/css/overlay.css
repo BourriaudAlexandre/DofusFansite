@@ -83,3 +83,31 @@ html, body { margin: 0; height: 100%; background: transparent; color: var(--text
 .ov-nextc .dir b { color: var(--gold); }
 .ov-card .cnt { margin-top: 4px; font-size: 12px; }
 #mini { margin: 2px 0 6px; }
+/* Fenêtre Monstres */
+.ov-zone { font-size: 12.5px; margin-bottom: 6px; padding: 5px 8px; border-radius: 9px; background: rgba(34, 211, 238, .08); border: 1px solid rgba(34, 211, 238, .25); }
+.ov-chips { display: flex; gap: 4px; margin-bottom: 6px; }
+.ov-chips button.on { background: var(--accent); border-color: transparent; }
+.ov-mlist { display: flex; flex-direction: column; gap: 2px; }
+.ov-mlist a { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 9px; cursor: pointer; }
+.ov-mlist a:hover { background: rgba(139, 92, 246, .2); }
+.ov-mlist .sprite { width: 40px; height: 40px; object-fit: contain; flex: none; }
+.ov-mlist .sprite.none { display: inline-block; background: rgba(148, 163, 184, .12); border-radius: 50%; }
+.ov-mlist .nm { flex: 1; min-width: 0; font-weight: 600; }
+.ov-mlist .nm small { display: block; font-weight: 400; color: var(--muted); }
+.ov-mlist .drops { display: flex; gap: 1px; }
+.ov-mlist .drops .ico-it { width: 20px; height: 20px; }
+.ov-mhead { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; }
+.ov-mhead .sprite { width: 84px; height: 84px; object-fit: contain; }
+.ov-mhead .n { font-weight: 700; font-size: 16px; }
+.ov-mhead small { color: var(--muted); }
+.ov-sec { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 8px 0 3px; }
+.ov-tab { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ov-tab td, .ov-tab th { padding: 3px 4px; border-bottom: 1px solid rgba(148, 163, 184, .1); }
+.ov-tab th { font-weight: 500; color: var(--muted); font-size: 10.5px; text-align: center; }
+.ov-tab td.it { display: flex; align-items: center; gap: 6px; }
+.ov-tab td.num { text-align: right; white-space: nowrap; color: var(--gold); font-variant-numeric: tabular-nums; }
+.ov-tab td.mx { color: var(--muted); width: 2.2em; }
+.ov-tab.res td { text-align: center; font-variant-numeric: tabular-nums; }
+.ov-tab.res td.neg { color: var(--red); }
+.ov-tab.res td.hi { color: var(--green); }
+.ov code { font-size: 11px; }

@@ -14,8 +14,13 @@
   <label>Étape suivante <input type="text" id="k-next"></label>
   <label>Clic à travers <input type="text" id="k-click"></label>
   <label>Masquer / afficher <input type="text" id="k-hide"></label>
+  <label>Fenêtre Monstres <input type="text" id="k-mon"></label>
 </div>
 <small>Exemples : F9, Ctrl+Alt+Right, Shift+F2. Un raccourci global n'arrive plus au jeu : choisissez des touches que vous n'utilisez pas en jeu.</small>
+
+<h2>Fenêtre Monstres</h2>
+<label class="row" style="justify-content:flex-start"><input type="checkbox" id="mon-on" style="flex:none"> Afficher la fenêtre Monstres (monstres de la zone, taux de drop)</label>
+<small>Placez-la par exemple sur la bande noire à gauche du jeu. La zone est déduite des coordonnées lues.</small>
 
 <h2>Apparence</h2>
 <label>Opacité <input type="range" id="opacity" min="0.4" max="1" step="0.05"></label>
@@ -38,7 +43,8 @@ let cfg = null;
 function fill(c) {
   cfg = c;
   $('server').value = c.server || '';
-  for (const k of ['prev', 'next', 'click', 'hide']) $('k-' + k).value = c.keys[k] || '';
+  for (const k of ['prev', 'next', 'click', 'hide', 'mon']) $('k-' + k).value = c.keys[k] || '';
+  $('mon-on').checked = c.monsters?.enabled !== false;
   $('opacity').value = c.opacity;
   $('ocr-on').checked = !!c.ocr.enabled;
   $('mode').value = c.ocr.mode || 'auto';
@@ -48,7 +54,8 @@ function fill(c) {
 function collect() {
   return {
     server: $('server').value.trim().replace(/\/+$/, ''),
-    keys: { prev: $('k-prev').value.trim(), next: $('k-next').value.trim(), click: $('k-click').value.trim(), hide: $('k-hide').value.trim() },
+    keys: { prev: $('k-prev').value.trim(), next: $('k-next').value.trim(), click: $('k-click').value.trim(), hide: $('k-hide').value.trim(), mon: $('k-mon').value.trim() },
+    monsters: { enabled: $('mon-on').checked },
     opacity: Number($('opacity').value),
     ocr: { enabled: $('ocr-on').checked, threshold: Number($('threshold').value), mode: $('mode').value },
   };
@@ -60,6 +67,7 @@ grimoire.on('ocr-debug', (d) => {
 $('threshold').oninput = () => { $('thv').textContent = $('threshold').value; grimoire.send('save', collect()); };
 $('ocr-on').onchange = () => grimoire.send('save', collect());
 $('mode').onchange = () => grimoire.send('save', collect());
+$('mon-on').onchange = () => grimoire.send('save', collect());
 $('opacity').oninput = () => grimoire.send('save', collect());
 $('save').onclick = () => { grimoire.send('save', collect()); $('save').textContent = 'Enregistré ✓'; setTimeout(() => ($('save').textContent = 'Enregistrer'), 1200); };
 $('reload').onclick = () => grimoire.send('reload');

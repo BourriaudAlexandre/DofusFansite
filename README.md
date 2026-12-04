@@ -115,6 +115,10 @@ de la mémoire ou du réseau. Elle affiche la page `overlay.html` du Grimoire (s
   avance toute seule quand vous quittez une carte du trajet, et la direction de la prochaine
   carte s'affiche si vous vous en écartez. Un aperçu en direct aide à régler le seuil de contraste.
 - Le jeu doit être en mode fenêtré ou plein écran fenêtré.
+- **Fenêtre Monstres** (à gauche, **F6** pour l'afficher/masquer) : recherche d'un monstre
+  par son nom, fiche avec taux de drop, grades et résistances. Avec la lecture des coordonnées,
+  elle détecte la sous-zone où vous êtes et propose d'abord ses monstres — à condition d'avoir
+  importé la liste des monstres par zone (`python3 tools/import_abrak_zones.py`, en cours).
 - Sur le site, chaque trajet a un lien « Suivre en overlay ↗ » (fenêtre compacte dans le navigateur).
 
 Vérifiez les règles de votre serveur de jeu sur les logiciels tiers.
