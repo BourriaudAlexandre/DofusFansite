@@ -39,9 +39,37 @@ Les données générées sont déjà dans `site/data/` : rien à télécharger s
 Prérequis : Raspberry Pi OS 64 bits. Si Docker est déjà installé (par exemple pour Home
 Assistant), le script le réutilise ; sinon il l'installe.
 
+Le dépôt est **privé** : le Pi doit s'authentifier. Le plus simple est une *clé de
+déploiement* (clé SSH en lecture seule, limitée à ce seul dépôt).
+
+1. Sur le Pi, créez la clé (appuyez sur Entrée aux questions) :
+
 ```bash
-git clone https://github.com/BourriaudAlexandre/DofusFansite.git
+ssh-keygen -t ed25519 -C "grimoire-rpi" -f ~/.ssh/grimoire_deploy
 ```
+
+2. Affichez la clé publique et copiez-la :
+
+```bash
+cat ~/.ssh/grimoire_deploy.pub
+```
+
+3. Sur GitHub : dépôt **DofusFansite** → *Settings* → *Deploy keys* → *Add deploy key*,
+   collez la clé, laissez *Allow write access* décoché, puis *Add key*.
+
+4. Dites à SSH d'utiliser cette clé pour GitHub :
+
+```bash
+printf 'Host github.com\n  IdentityFile ~/.ssh/grimoire_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+```
+
+5. Clonez le dépôt :
+
+```bash
+git clone git@github.com:BourriaudAlexandre/DofusFansite.git
+```
+
+Les mises à jour (`git pull`) fonctionneront ensuite sans mot de passe.
 
 ```bash
 cd DofusFansite
