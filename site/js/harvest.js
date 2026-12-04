@@ -116,7 +116,7 @@ export function renderResource(el, io, params) {
       <label>Cartes par trajet <select id="opt-n">${[5, 10, 15, 20, 30, 40].map((v) => `<option ${v === maxMaps ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label>Écart max entre deux cartes <select id="opt-gap">${[1, 2, 3, 4, 6, 8].map((v) => `<option ${v === maxGap ? "selected" : ""} value="${v}">${v} carte${v > 1 ? "s" : ""}</option>`).join("")}</select></label>
     </div>
-    <div class="grid2">
+    <div class="route-layout">
       <div>
         <div class="panel"><h2>Trajets conseillés</h2>
           <div class="route-list">${routes.map((rt, i) => `
@@ -133,8 +133,8 @@ export function renderResource(el, io, params) {
       </div>
       <div>
         <div class="panel"><h2>Carte du monde <small id="wm-title"></small></h2>
-          <div id="worldmap"></div>
-          <div class="legend"><span><i style="background:#3d6b2a"></i>peu</span><span><i style="background:#9bd65a"></i>beaucoup</span><span><i style="background:#e3b552"></i>étape du trajet</span><span>Cliquez une carte pour voir les emplacements exacts.</span></div>
+          <div id="worldmap" class="wm-box"></div>
+          <div class="legend"><span><i style="background:${HEAT_LO}"></i>peu</span><span><i style="background:${HEAT_HI}"></i>beaucoup</span><span><i style="background:#fbbf24"></i>étape du trajet</span><span>Molette : zoom · glisser : déplacer · clic sur une carte : emplacements exacts</span></div>
         </div>
         <div class="panel" id="mapdetail"><h2>Détail de la carte</h2><p class="muted">Sélectionnez une carte sur la carte du monde ou une étape du trajet.</p></div>
       </div>
@@ -153,15 +153,17 @@ export function renderResource(el, io, params) {
   if (routes.length) select(0);
 }
 
+const HEAT_LO = "#22d3ee", HEAT_HI = "#a855f7";
 function heat(c, max) {
   const t = Math.min(1, Math.log(1 + c) / Math.log(1 + Math.max(max, 2)));
-  const a = [61, 107, 42], b = [155, 214, 90];
+  const a = [34, 211, 238], b = [168, 85, 247];
   return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
 }
 
 function drawWorld(box, title, io, nodes, route, onPick) {
   const first = route.path[0];
   const sua = superOf(first.sa);
+  const bg = route.o ? DB.worldmaps?.[sua] : null;
   let cells;
   if (route.o) {
     cells = Object.entries(DB.world.m).filter(([, m]) => m.o && superOf(m.sa) === sua);
@@ -178,20 +180,59 @@ function drawWorld(box, title, io, nodes, route, onPick) {
     if (!seen.has(k) || c > seen.get(k).c) seen.set(k, { id: Number(id), x: m.x, y: m.y, c });
   }
   const list = [...seen.values()];
-  // Cadrage : zone autour du trajet (avec marge), pour rester lisible
-  const xs = route.path.map((n) => n.x), ys = route.path.map((n) => n.y);
-  const pad = 6;
-  let x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
-  const w = x1 - x0 + 1, h = y1 - y0 + 1;
   const max = Math.max(1, ...list.map((n) => n.c));
-  const rects = list.filter((n) => n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1).map((n) =>
-    `<rect class="cell ${n.c ? "has" : ""}" data-id="${n.id}" x="${n.x}" y="${n.y}" width="1" height="1" style="${n.c ? `fill:${heat(n.c, max)}` : ""}"><title>[${n.x},${n.y}]${n.c ? ` — ${n.c}` : ""}</title></rect>`).join("");
-  const pts = route.path.map((n) => `${n.x + 0.5},${n.y + 0.5}`).join(" ");
-  const dots = route.path.map((n, i) => `<circle class="route-dot" data-id="${n.id}" cx="${n.x + 0.5}" cy="${n.y + 0.5}" r="0.38"/><text class="route-num" x="${n.x + 0.5}" y="${n.y + 0.52}">${i + 1}</text>`).join("");
-  box.innerHTML = `<svg class="worldmap" viewBox="${x0} ${y0} ${w} ${h}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${w}/${h}">
-    ${rects}<polyline class="route-line" points="${pts}"/>${dots}</svg>`;
-  box.querySelectorAll("[data-id]").forEach((r) => r.addEventListener("click", () => {
-    const id = Number(r.dataset.id);
+  // Cadrage initial : autour du trajet, avec marge
+  const xs = route.path.map((n) => n.x), ys = route.path.map((n) => n.y);
+  const pad = bg ? 2.5 : 6;
+  let vx = Math.min(...xs) - pad, vy = Math.min(...ys) - pad;
+  let vw = Math.max(...xs) - Math.min(...xs) + 1 + 2 * pad, vh = Math.max(...ys) - Math.min(...ys) + 1 + 2 * pad;
+  // Les cartes Retro sont plus larges que hautes : sur l'image du monde, une case fait cw × ch pixels.
+  const sx = bg ? 1 : 1, sy = bg ? bg.ch / bg.cw : 1;
+  if (vw < vh / sy * 1.4) { const nw = vh / sy * 1.4; vx -= (nw - vw) / 2; vw = nw; }
+  const img = bg ? `<image href="${bg.img}" x="${-bg.ox / bg.cw}" y="${(-bg.oy / bg.ch) * sy}" width="${bg.w / bg.cw}" height="${(bg.h / bg.ch) * sy}" preserveAspectRatio="none"/>` : "";
+  const Y = (y) => y * sy;
+  const rects = list.filter((n) => bg ? n.c : true).map((n) =>
+    `<rect class="cell ${n.c ? "has" : ""}${bg ? " on-map" : ""}" data-id="${n.id}" x="${n.x}" y="${Y(n.y)}" width="1" height="${sy}" style="${n.c ? `fill:${heat(n.c, max)}` : ""}"><title>[${n.x},${n.y}]${n.c ? ` — ${n.c} ${DB.resources[io].n}` : ""}</title></rect>`).join("");
+  const pts = route.path.map((n) => `${n.x + 0.5},${Y(n.y + 0.5)}`).join(" ");
+  const r = bg ? 0.3 : 0.4;
+  const dots = route.path.map((n, i) => `<g class="route-step" data-id="${n.id}"><circle class="route-dot" cx="${n.x + 0.5}" cy="${Y(n.y + 0.5)}" r="${r}"/><text class="route-num" x="${n.x + 0.5}" y="${Y(n.y + 0.5) + 0.02}">${i + 1}</text></g>`).join("");
+  box.innerHTML = `<svg class="worldmap${bg ? " has-bg" : ""}" viewBox="${vx} ${Y(vy)} ${vw} ${Y(vh)}" preserveAspectRatio="xMidYMid meet">
+    ${img}${rects}<polyline class="route-halo" points="${pts}"/><polyline class="route-line" points="${pts}"/>${dots}</svg>
+    <div class="wm-zoom"><button class="small" data-z="0.7" title="Zoomer">+</button><button class="small" data-z="1.4" title="Dézoomer">−</button><button class="small" data-z="0" title="Recentrer sur le trajet">⟲</button></div>`;
+  const svg = box.querySelector("svg");
+  const init = [vx, Y(vy), vw, Y(vh)];
+  let vb = [...init];
+  const apply = () => svg.setAttribute("viewBox", vb.join(" "));
+  const zoom = (f, cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2) => {
+    const nw = Math.min(Math.max(vb[2] * f, 4), 220), k = nw / vb[2];
+    vb = [cx - (cx - vb[0]) * k, cy - (cy - vb[1]) * k, nw, vb[3] * k]; apply();
+  };
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const rc = svg.getBoundingClientRect();
+    const scale = Math.max(vb[2] / rc.width, vb[3] / rc.height);
+    const cx = vb[0] + vb[2] / 2 + (e.clientX - rc.left - rc.width / 2) * scale;
+    const cy = vb[1] + vb[3] / 2 + (e.clientY - rc.top - rc.height / 2) * scale;
+    zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, cx, cy);
+  }, { passive: false });
+  let drag = null, moved = false;
+  svg.addEventListener("pointerdown", (e) => { drag = [e.clientX, e.clientY, vb[0], vb[1]]; moved = false; });
+  window.addEventListener("pointerup", () => { drag = null; svg.classList.remove("dragging"); }, { once: false });
+  svg.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const rc = svg.getBoundingClientRect();
+    const scale = Math.max(vb[2] / rc.width, vb[3] / rc.height);
+    const dx = e.clientX - drag[0], dy = e.clientY - drag[1];
+    if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; svg.classList.add("dragging"); }
+    vb[0] = drag[2] - dx * scale; vb[1] = drag[3] - dy * scale; apply();
+  });
+  box.querySelectorAll("[data-z]").forEach((b) => b.addEventListener("click", () => {
+    const f = Number(b.dataset.z);
+    if (f) zoom(f); else { vb = [...init]; apply(); }
+  }));
+  box.querySelectorAll("[data-id]").forEach((el) => el.addEventListener("click", () => {
+    if (moved) return;
+    const id = Number(el.dataset.id);
     if (DB.world.m[id]?.r) onPick(id);
   }));
 }
@@ -207,7 +248,7 @@ async function showMap(panel, id, io, route) {
   panel.innerHTML = `<h2>Détail de la carte <span class="coord">[${d.x},${d.y}]</span> ${idx >= 0 ? `<span class="badge gold">étape ${idx + 1}/${route.path.length}</span>` : ""}</h2>
     <p class="muted">${esc(zoneName(d.sa))} · ${(d.r[io] || []).length} ${esc(DB.resources[io].n)}${others.length ? ` · aussi : ${others.join(", ")}` : ""}</p>
     <canvas class="mapview" width="1000" height="560"></canvas>
-    <div class="legend"><span><i style="background:#e3b552"></i>${esc(DB.resources[io].n)}</span><span><i style="background:#6fa8dc"></i>autre ressource</span><span><i style="background:#4a4134"></i>case praticable</span><span><i style="background:#221e18"></i>obstacle</span>
+    <div class="legend"><span><i style="background:#fbbf24"></i>${esc(DB.resources[io].n)}</span><span><i style="background:#22d3ee"></i>autre ressource</span><span><i style="background:#2b3654"></i>case praticable</span><span><i style="background:#151b2e"></i>obstacle</span>
     ${idx >= 0 ? `<span style="margin-left:auto">${idx > 0 ? `<button class="small" data-step="${idx - 1}">← étape ${idx}</button>` : ""} ${idx < route.path.length - 1 ? `<button class="small" data-step="${idx + 1}">étape ${idx + 2} →</button>` : ""}</span>` : ""}</div>`;
   panel.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => showMap(panel, route.path[Number(b.dataset.step)].id, io, route)));
   drawIso(panel.querySelector("canvas"), d, io);
@@ -227,15 +268,15 @@ function drawIso(cv, d, io) {
     if (col < W) { x = col * cw; y = line * ch; } else { x = (col - W) * cw + cw / 2; y = line * ch + ch / 2; }
     const cx = x + cw / 2, cy = y + ch / 2;
     const mv = d.mv[i];
-    let fill = mv === "x" ? null : mv === "0" ? "#221e18" : "#4a4134";
-    if (mine.has(i)) fill = "#e3b552"; else if (other.has(i)) fill = "#6fa8dc";
+    let fill = mv === "x" ? null : mv === "0" ? "#151b2e" : "#2b3654";
+    if (mine.has(i)) fill = "#fbbf24"; else if (other.has(i)) fill = "#22d3ee";
     if (!fill) continue;
     ctx.beginPath();
     ctx.moveTo(cx, cy - ch / 2); ctx.lineTo(cx + cw / 2, cy); ctx.lineTo(cx, cy + ch / 2); ctx.lineTo(cx - cw / 2, cy); ctx.closePath();
     ctx.fillStyle = fill; ctx.fill();
-    ctx.strokeStyle = "#12100c"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = "#0a0e1a"; ctx.lineWidth = 1; ctx.stroke();
     if (mine.has(i)) {
-      ctx.fillStyle = "#1d1a15"; ctx.font = `bold ${Math.round(ch * 0.55)}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#0a0e1a"; ctx.font = `bold ${Math.round(ch * 0.55)}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("★", cx, cy);
     }
   }

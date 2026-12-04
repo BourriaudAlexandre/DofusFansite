@@ -17,6 +17,7 @@ export async function loadAll() {
   const res = await Promise.all(names.map((n) => json(`${n}.json`)));
   names.forEach((n, i) => (DB[n] = res[i]));
   DB.drops = (await json("drops.json", true)) || null;
+  DB.worldmaps = (await json("worldmap.json", true)) || {};
 
   DB.item = new Map(DB.items.map((it) => [it.id, it]));
   DB.monster = new Map(DB.monsters.map((m) => [m.id, m]));
@@ -86,6 +87,13 @@ export function itemLink(id, extra = "") {
   const it = DB.item.get(id);
   if (!it) return `<span class="muted">Objet #${id}</span>`;
   return `<a href="#/objet/${id}">${esc(it.n)}</a>${extra}`;
+}
+
+// Vignette du monstre (rendue depuis le sprite du client Retro)
+export function sprite(id, cls = "") {
+  const m = DB.monster.get(id);
+  if (!m?.sp) return `<span class="sprite none ${cls}" aria-hidden="true"></span>`;
+  return `<img class="sprite ${cls}" src="data/sprites/${m.sp}.webp" alt="" loading="lazy" decoding="async">`;
 }
 
 export function monsterLink(id) {

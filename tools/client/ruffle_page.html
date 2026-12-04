@@ -1,0 +1,12 @@
+<!doctype html><html><head><style>html,body{margin:0;background:transparent}#c{width:800px;height:800px}</style>
+<script>window.RufflePlayer={config:{wmode:"opaque",autoplay:"on",unmuteOverlay:"hidden",splashScreen:false,letterbox:"off",contextMenu:"off",preloader:false,allowScriptAccess:false,quality:"best"}};</script>
+<script src="ruffle.js"></script></head><body><div id="c"></div>
+<script>
+window.show = async (url) => {
+  const c=document.getElementById('c'); c.innerHTML='';
+  const r=window.RufflePlayer.newest(); const p=r.createPlayer(); p.style.width='800px'; p.style.height='800px';
+  c.appendChild(p); window.__ready=false;
+  p.addEventListener('loadedmetadata',()=>{window.__ready=true});
+  await p.ruffle().load({url, wmode:"opaque"});
+};
+</script></body></html>

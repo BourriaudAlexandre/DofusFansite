@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Grimoire Retro — fansite Dofus Retro 1.29</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥚</text></svg>">
+<meta name="theme-color" content="#0a0e1a">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%238b5cf6'/><stop offset='1' stop-color='%2322d3ee'/></linearGradient></defs><rect width='32' height='32' rx='8' fill='url(%23g)'/><path d='M16 6c4.5 0 7.5 5.2 7.5 10.4S20.4 26 16 26s-7.5-4.4-7.5-9.6S11.5 6 16 6z' fill='white'/></svg>">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#/">Grimoire <span>Retro</span></a>
+  <a class="brand" href="#/"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h12a1 1 0 0 1 1 1v14H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19"/><path d="M12 7l1.2 2.5L16 10l-2 1.9.5 2.8L12 13.4l-2.5 1.3.5-2.8L8 10l2.8-.5z"/></svg></span>Grimoire <span>Retro</span></a>
   <nav>
     <a href="#/objets" data-nav="objets">Objets</a>
     <a href="#/recettes" data-nav="recettes">Recettes</a>
@@ -18,12 +19,15 @@
     <a href="#/ressources" data-nav="ressources">Récolte</a>
     <a href="#/atelier" data-nav="atelier">Atelier <b id="atelier-count"></b></a>
   </nav>
-  <input id="global-search" type="search" placeholder="Rechercher un objet, un monstre…" autocomplete="off">
+  <div class="search-wrap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="global-search" type="search" placeholder="Rechercher un objet, un monstre…" autocomplete="off" aria-label="Recherche">
+  </div>
   <div id="search-results" class="dropdown" hidden></div>
 </header>
 <main id="app"><p class="loading">Chargement des données Retro…</p></main>
 <footer>
-  Données extraites des fichiers officiels du client <strong>Dofus Retro 1.29</strong> (CDN Ankama).
+  Données extraites des fichiers officiels du client <strong>Dofus Retro 1.29</strong> (CDN Ankama).<br>
   Fansite non officiel : Dofus est une marque d'Ankama Games.
   <span id="data-version"></span>
 </footer>

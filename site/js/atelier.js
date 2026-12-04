@@ -54,10 +54,11 @@ function computeNeeds() {
 export function renderAtelier(el) {
   const ids = Object.keys(state.items).map(Number);
   if (!ids.length) {
-    el.innerHTML = `<h1>Atelier</h1>
-      <div class="panel empty">L'atelier est vide.<br><br>
-      Ouvrez la fiche d'un objet (une <a href="#/objets/chapeaux">coiffe</a>, une <a href="#/objets/capes">cape</a>…)
-      et cliquez sur <b>« Ajouter à l'atelier »</b>.</div>`;
+    el.innerHTML = `<div class="page-head"><h1>Atelier</h1><p class="lead">Planifiez vos fabrications et suivez les ressources à réunir.</p></div>
+      <div class="panel empty"><div class="empty-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg></div>
+      <h2 style="justify-content:center">L'atelier est vide</h2>
+      <p>Ouvrez la fiche d'un objet (une <a href="#/objets/chapeaux">coiffe</a>, une <a href="#/objets/capes">cape</a>…)
+      et cliquez sur <b>« Ajouter à l'atelier »</b>.</p></div>`;
     return;
   }
   const { needs, crafted } = computeNeeds();
@@ -79,7 +80,7 @@ export function renderAtelier(el) {
   const itemRows = ids.map((id) => {
     const it = DB.item.get(id), r = DB.recipes[id];
     return `<tr>
-      <td>${itemLink(id)} <span class="badge">${esc(typeName(it?.t))}</span></td>
+      <td>${itemLink(id)} <span class="badge accent">${esc(typeName(it?.t))}</span></td>
       <td class="lvl">niv. ${it?.l ?? "?"}</td>
       <td>${esc(jobName(r?.j))} <small>(niv. ${craftLevel(r?.i.length || 0)})</small></td>
       <td class="num"><input type="number" min="0" value="${state.items[id]}" data-qty="${id}"></td>
@@ -121,7 +122,7 @@ export function renderAtelier(el) {
   }).join("")}</ul>` : "";
 
   el.innerHTML = `
-    <h1>Atelier</h1>
+    <div class="page-head"><h1>Atelier</h1><p class="lead">${ids.length} objet${ids.length > 1 ? "s" : ""} à fabriquer · ${rows.length} ressource${rows.length > 1 ? "s" : ""} différente${rows.length > 1 ? "s" : ""}.</p></div>
     <div class="summary">
       <div class="stat"><div class="v">${pct}%</div><div class="k">des ressources réunies (${fmt(haveUnits)} / ${fmt(totalUnits)})</div><div class="progress"><div style="width:${pct}%"></div></div></div>
       <div class="stat"><div class="v">${missingRes}</div><div class="k">ressource${missingRes > 1 ? "s" : ""} manquante${missingRes > 1 ? "s" : ""} sur ${rows.length}</div></div>
@@ -131,8 +132,8 @@ export function renderAtelier(el) {
 
     <div class="panel">
       <h2>Objets à fabriquer</h2>
-      <table><thead><tr><th>Objet</th><th>Niveau</th><th>Métier</th><th class="num">Quantité</th><th></th></tr></thead>
-      <tbody>${itemRows}</tbody></table>
+      <div style="overflow:auto"><table class="atelier-items"><thead><tr><th>Objet</th><th>Niveau</th><th>Métier</th><th class="num">Quantité</th><th></th></tr></thead>
+      <tbody>${itemRows}</tbody></table></div>
       <div class="toolbar" style="margin-top:.8rem">
         <button class="danger" id="clear-all">Vider l'atelier</button>
         <button id="reset-have">Remettre l'inventaire à zéro</button>
@@ -145,7 +146,7 @@ export function renderAtelier(el) {
       ${craftedRows ? `<p class="muted">Fabriqués en intermédiaire : ${craftedRows}</p>` : ""}
       <p class="muted">Cochez une ressource quand vous l'avez toute, ou indiquez la quantité possédée.
       Renseignez un prix unitaire pour estimer le coût en kamas de ce qu'il reste à acheter.</p>
-      <div style="overflow:auto"><table>
+      <div style="overflow:auto"><table class="atelier-res">
         <thead><tr><th class="num">✔</th><th>Ressource</th><th class="num">Besoin</th><th class="num">Possédé</th><th class="num">Reste</th><th class="num">Prix/u</th><th class="num">Sous-total</th><th>Obtention</th></tr></thead>
         <tbody>${resRows}</tbody>
       </table></div>

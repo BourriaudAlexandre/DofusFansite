@@ -24,6 +24,7 @@ Ankama sur son CDN :
 | Objets, effets, panoplies, recettes, métiers, monstres, zones | fichiers « lang » du client Retro (`dofusretro.cdn.ankama.com/lang/swf/*.swf`) |
 | Position des ressources | les ~9 000 fichiers de cartes du client Retro (`dofusretro.cdn.ankama.com/maps/*.swf`) |
 | Liste des cartes | manifeste du client Retro sur le CDN du launcher Ankama |
+| Sprites des monstres, carte du monde | client Retro officiel (CDN du launcher Ankama), voir `tools/client/README.md` |
 | Taux de drop | **abrak.fr** (import facultatif, voir plus bas) |
 
 Les fichiers de cartes de Retro sont chiffrés : la clé de chaque carte est normalement

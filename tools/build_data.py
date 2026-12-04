@@ -179,6 +179,9 @@ def main(raw, out):
                 continue
             grades.append({"l": gr.get("l"), "r": gr.get("r")})
         o = {"id": int(mid), "n": m["n"], "b": m.get("b"), "gr": grades}
+        # Vignette rendue depuis le sprite du client (tools/render_sprites.md)
+        if m.get("g") is not None and os.path.exists(os.path.join(out, "sprites", f"{m['g']}.webp")):
+            o["sp"] = m["g"]
         if m.get("a", -1) != -1:
             o["a"] = m["a"]
         if not m.get("s", True):
