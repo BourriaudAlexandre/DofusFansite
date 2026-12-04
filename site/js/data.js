@@ -23,6 +23,8 @@ export async function loadAll() {
   DB.zones = (await json("zones.json", true)) || null;
   // Passages entre cartes intérieures (plan des mines), optionnel
   DB.links = (await json("links.json", true)) || null;
+  // Salles des donjons et leurs groupes fixes, optionnel
+  DB.dungeons = (await json("dungeons.json", true))?.dungeons || [];
 
   DB.item = new Map(DB.items.map((it) => [it.id, it]));
   DB.monster = new Map(DB.monsters.map((m) => [m.id, m]));

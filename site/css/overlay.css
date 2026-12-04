@@ -136,3 +136,17 @@ html, body { margin: 0; height: 100%; background: transparent; color: var(--text
 .mineplan .mp-num { font-size: .34px; font-weight: 800; fill: #0a0e1a; }
 .mineplan .mp-cnt { font-size: .27px; font-weight: 700; fill: #fbbf24; }
 .mineplan .mp-ent { font-size: .24px; font-weight: 700; fill: #34d399; }
+/* Donjons (fenêtre Monstres) */
+.ov-djhere { margin: 6px 0; padding: 8px; border-radius: 10px; background: rgba(168,85,247,.12); border: 1px solid rgba(168,85,247,.35); font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+.ov-djhere button { text-align: left; }
+.ov-djroom { display: grid; grid-template-columns: 44px 1fr 44px; gap: 6px; align-items: center; margin: 8px 0; }
+.ov-djroom > div { text-align: center; }
+.ov-djroom b { display: block; font-size: 17px; color: #fbbf24; }
+.ov-djroom small { color: #94a3b8; font-size: 11px; }
+.ov-djroom button { height: 38px; font-size: 16px; }
+.ov-djchips { flex-wrap: wrap; }
+.ov-djchips button { min-width: 30px; padding: 3px 7px; }
+.ov-djchips button.done { opacity: .5; }
+.ov-x { color: #fbbf24; font-weight: 800; }
+.ov-small { font-size: 11px; margin: 6px 0; }
+.ov-link2 { color: #a78bfa; cursor: pointer; text-decoration: underline; }

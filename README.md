@@ -27,6 +27,7 @@ Ankama sur son CDN :
 | Sprites des monstres, carte du monde | client Retro officiel (CDN du launcher Ankama), voir `tools/client/README.md` |
 | Taux de drop | **abrak.fr** (import facultatif, voir plus bas) |
 | Monstres par zone | base de l'émulateur libre **StarLoco** (table `maps`, relevés des serveurs officiels ; indicatif), `tools/import_starloco_zones.py` |
+| Salles des donjons et leurs groupes fixes | base **StarLoco** (table `mobgroups_fix`), même script → `site/data/dungeons.json` |
 | Plan des mines (passages entre salles) | base **StarLoco** (table `scripted_cells`), même script → `site/data/links.json`, puis `tools/build_data.py` |
 
 Les fichiers de cartes de Retro sont chiffrés : la clé de chaque carte est normalement
@@ -126,6 +127,11 @@ de la mémoire ou du réseau. Elle affiche la page `overlay.html` du Grimoire (s
   elle détecte la sous-zone où vous êtes et propose d'abord ses monstres (liste
   `site/data/zones.json`, tirée de la base StarLoco ; `python3 tools/import_starloco_zones.py`
   la régénère).
+- **Donjons** dans la fenêtre Monstres : les salles d'un donjon ont les mêmes coordonnées que
+  la carte extérieure où il se trouve. Quand vous êtes à ces coordonnées, la fenêtre propose
+  le donjon (« j'y suis ») ; elle affiche alors le groupe fixe de chaque salle, à faire défiler
+  après chaque combat (▶). Elle quitte le donjon toute seule quand les coordonnées changent.
+  « Choisir un donjon… » permet aussi de l'ouvrir à la main.
 - Sur le site, chaque trajet a un lien « Suivre en overlay ↗ » (fenêtre compacte dans le navigateur).
 
 Vérifiez les règles de votre serveur de jeu sur les logiciels tiers.

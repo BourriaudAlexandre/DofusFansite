@@ -22,6 +22,11 @@ ce graphe permet de dire par quelle sortie aller d'une salle à l'autre. Table
     {"source": "StarLoco", "maps": {"<idCarte>": {"w": 15, "h": 17, "l": [[cellule, idCarteDestination, celluleArrivée], …]}}}
 Les cartes extérieures n'y figurent qu'avec leurs passages vers l'intérieur (entrées).
 Relancez ensuite tools/build_data.py pour produire le détail des salles sans ressource.
+
+Et site/data/dungeons.json, les salles des donjons avec leur groupe de monstres fixe
+(table `mobgroups_fix`) : les salles d'un donjon ont toutes les mêmes coordonnées, la
+fenêtre Monstres propose donc de choisir la salle.
+    {"source": "StarLoco", "dungeons": [{"n": nom, "x": x, "y": y, "rooms": [{"id": carte, "s": "1", "g": [[monstre, nivMin, nivMax], …]}]}]}
 """
 import collections, datetime, json, os, re, sys, urllib.request
 
@@ -77,6 +82,8 @@ def load(folder):
     maps = {}  # id -> (liste monstres, sous-zone StarLoco)
     global SIZES, TELEPORTS
     SIZES, TELEPORTS = {}, {}
+    global FIXED
+    FIXED = {}
     for name in FILES:
         path = os.path.join(folder, name)
         if not os.path.exists(path):
@@ -103,6 +110,8 @@ def load(folder):
                 maps[int(m.group(2))] = (monsters_of(mon.group(1)), old[1])
         for m in re.finditer(r"INSERT INTO `scripted_cells` VALUES \((\d+), (\d+), 0, -?\d+, '(\d+),(\d+)[^']*', '([^']*)'\)", s):
             TELEPORTS[(int(m.group(1)), int(m.group(2)))] = (int(m.group(3)), int(m.group(4)))
+        for m in re.finditer(r"INSERT INTO `mobgroups_fix` VALUES \((\d+), (\d+), '([^']*)', '([^']*)', '([^']*)', \d+\)", s):
+            FIXED[(int(m.group(1)), int(m.group(2)))] = (m.group(3), m.group(4).strip(), m.group(5).strip())
         print(f"  {name} : {len(maps)} cartes, {len(TELEPORTS)} passages")
     return maps
 
@@ -157,7 +166,46 @@ def main():
     dst = os.path.join(ROOT, "site", "data", "links.json")
     with open(dst, "w") as f:
         json.dump({"source": "StarLoco", "imported": out["imported"], "maps": lmaps}, f, separators=(",", ":"))
+    dj = dungeons(world, known)
+    dst2 = os.path.join(ROOT, "site", "data", "dungeons.json")
+    with open(dst2, "w") as f:
+        json.dump({"source": "StarLoco", "imported": out["imported"], "dungeons": dj}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"{len(dj)} donjons -> {os.path.normpath(dst2)} ({os.path.getsize(dst2)//1024} Ko)")
     print(f"{len(lmaps)} cartes avec passages -> {os.path.normpath(dst)} ({os.path.getsize(dst)//1024} Ko)")
+
+
+def room_key(label):
+    """Ordre des salles : numéros d'abord, puis « Boss », puis le reste."""
+    m = re.match(r"\d+", label)
+    if m:
+        return (0, int(m.group()), label)
+    return (1 if label.lower().startswith("boss") else 2, 0, label)
+
+
+def dungeons(world, known):
+    by = collections.defaultdict(dict)  # donjon -> carte -> salle
+    for (mid, _cell), (data, name, label) in sorted(FIXED.items()):
+        if not name or str(mid) not in world:
+            continue
+        g = []
+        for part in data.split(";"):
+            a = part.split(",")
+            if len(a) >= 3 and a[0].isdigit() and a[0] in known:
+                g.append([int(a[0]), int(a[1]), int(a[2])])
+        if not g:
+            continue
+        room = by[name].setdefault(mid, {"id": mid, "s": label, "g": []})
+        room["g"] += g
+    out = []
+    for name, rooms in sorted(by.items()):
+        rooms = sorted(rooms.values(), key=lambda r: room_key(r["s"]))
+        # un donjon d'une seule salle « 0 » : maison, mini-mine… on l'ignore
+        if len(rooms) < 2 and not rooms[0]["s"].lower().startswith("boss"):
+            continue
+        xy = collections.Counter((world[str(r["id"])]["x"], world[str(r["id"])]["y"]) for r in rooms)
+        (x, y), _ = xy.most_common(1)[0]
+        out.append({"n": name, "x": x, "y": y, "rooms": rooms})
+    return out
 
 
 if __name__ == "__main__":
