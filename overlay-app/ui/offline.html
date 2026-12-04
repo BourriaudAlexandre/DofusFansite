@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Grimoire Overlay</title><link rel="stylesheet" href="style.css">
+<style>body { background: rgba(15, 21, 38, .94); border-radius: 14px; border: 1px solid #2c3654; height: 100vh; box-sizing: border-box; -webkit-app-region: drag; } button { -webkit-app-region: no-drag; }</style></head>
+<body>
+<h1>Grimoire Overlay</h1>
+<p id="msg" class="m"></p>
+<p><button class="primary" id="set">Ouvrir les réglages</button></p>
+<script>
+const q = new URLSearchParams(location.search);
+document.getElementById('msg').textContent = q.get('server')
+  ? `Impossible de joindre le Grimoire à l'adresse ${q.get('server')}${q.get('err') ? ' (' + q.get('err') + ')' : ''}. Vérifiez que le Pi est allumé et l'adresse dans les réglages.`
+  : "Indiquez l'adresse de votre Grimoire (le site sur le Raspberry Pi) dans les réglages.";
+document.getElementById('set').onclick = () => grimoire.offline('settings');
+</script>
+</body></html>

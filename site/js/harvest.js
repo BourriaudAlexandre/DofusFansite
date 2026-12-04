@@ -124,6 +124,7 @@ export function renderResource(el, io, params) {
             <div class="route" data-route="${i}">
               <div class="h"><b>#${i + 1} · ${esc(zoneName(rt.sa))}</b><span class="badge gold">${rt.total} ${esc(r.n)}</span></div>
               <div class="steps">${rt.path.length} cartes · ${rt.steps} déplacements · ${(rt.total / rt.path.length).toFixed(1)} / carte${rt.o ? "" : " · <i>intérieur (mine, souterrain…)</i>"}</div>
+              <a class="ov-link" target="grimoire-overlay" href="overlay.html?io=${io}&path=${rt.path.map((n) => n.id).join(",")}" title="Suivre ce trajet dans la fenêtre compacte (ou l'appli Grimoire Overlay)">Suivre en overlay ↗</a>
               <div class="steps">Départ <span class="coord">[${rt.path[0].x},${rt.path[0].y}]</span> → ${rt.path.slice(1).map((n) => `<span class="coord">[${n.x},${n.y}]</span>`).join(" → ")}</div>
             </div>`).join("") || `<p class="empty">Aucun emplacement trouvé.</p>`}
           </div>
@@ -255,7 +256,7 @@ async function showMap(panel, id, io, route) {
   drawIso(panel.querySelector("canvas"), d, io);
 }
 
-function drawIso(cv, d, io) {
+export function drawIso(cv, d, io) {
   const ctx = cv.getContext("2d");
   const W = d.w, H = d.h;
   const cw = cv.width / (W + 0.5), ch = cw / 2;

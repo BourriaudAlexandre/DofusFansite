@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Zone</title>
+<style>
+html, body { margin: 0; height: 100%; cursor: crosshair; background: rgba(0, 0, 0, .35); font: 15px "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
+#tip { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #0f1526; color: #fff; padding: 10px 16px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+#sel { position: fixed; border: 2px solid #22d3ee; background: rgba(34, 211, 238, .12); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .25); display: none; }
+</style></head>
+<body>
+<div id="tip">Tracez un rectangle autour des coordonnées affichées par le jeu (ex. « -22,-48 »). Échap pour annuler.</div>
+<div id="sel"></div>
+<script>
+let s = null; const sel = document.getElementById('sel');
+const box = (e) => ({ x: Math.min(s.x, e.clientX), y: Math.min(s.y, e.clientY), w: Math.abs(e.clientX - s.x), h: Math.abs(e.clientY - s.y) });
+addEventListener('mousedown', (e) => { s = { x: e.clientX, y: e.clientY }; sel.style.display = 'block'; });
+addEventListener('mousemove', (e) => { if (!s) return; const b = box(e); Object.assign(sel.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); });
+addEventListener('mouseup', (e) => { if (!s) return; const b = box(e); s = null; if (b.w > 6 && b.h > 4) grimoire.send('region', b); else sel.style.display = 'none'; });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') grimoire.send('region', null); });
+</script>
+</body></html>

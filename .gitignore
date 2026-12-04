@@ -2,3 +2,5 @@ raw/
 __pycache__/
 *.pyc
 .env
+overlay-app/node_modules/
+overlay-app/dist/

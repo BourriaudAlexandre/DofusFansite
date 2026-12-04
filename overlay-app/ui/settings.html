@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Réglages</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<h1>Grimoire Overlay</h1>
+<p class="m">L'overlay n'interagit pas avec le client du jeu : il affiche le guide au premier plan et, si vous l'activez, lit les coordonnées par capture d'une petite zone de l'écran.</p>
+
+<h2>Adresse du Grimoire</h2>
+<div class="row"><input type="text" id="server" placeholder="http://192.168.1.20:8080"><button id="test" style="flex:none">Tester</button></div>
+<small id="test-res">Adresse du site sur votre Raspberry Pi (la même que dans le navigateur).</small>
+
+<h2>Raccourcis clavier (globaux)</h2>
+<div class="keys">
+  <label>Étape précédente <input type="text" id="k-prev"></label>
+  <label>Étape suivante <input type="text" id="k-next"></label>
+  <label>Clic à travers <input type="text" id="k-click"></label>
+  <label>Masquer / afficher <input type="text" id="k-hide"></label>
+</div>
+<small>Exemples : F9, Ctrl+Alt+Right, Shift+F2. Un raccourci global n'arrive plus au jeu : choisissez des touches que vous n'utilisez pas en jeu.</small>
+
+<h2>Apparence</h2>
+<label>Opacité <input type="range" id="opacity" min="0.4" max="1" step="0.05"></label>
+
+<h2>Lecture des coordonnées (optionnel)</h2>
+<label class="row" style="justify-content:flex-start"><input type="checkbox" id="ocr-on" style="flex:none"> Activer : l'étape avance toute seule quand vous changez de carte</label>
+<div class="row"><button id="calib" style="flex:none">Choisir la zone des coordonnées…</button><small id="region"></small></div>
+<label>Seuil de contraste <input type="range" id="threshold" min="60" max="230" step="5"> <small id="thv"></small></label>
+<div class="preview" id="preview"><small>Aperçu de la capture : activez la lecture et choisissez la zone.</small></div>
+<small>Encadrez seulement les chiffres (« -22,-48 »), sans le nom de la zone. Le jeu doit être en mode fenêtré ou plein écran fenêtré.</small>
+
+<p style="margin-top:18px" class="row"><button class="primary" id="save">Enregistrer</button><button id="reload">Recharger l'overlay</button></p>
+<script>
+const $ = (id) => document.getElementById(id);
+let cfg = null;
+function fill(c) {
+  cfg = c;
+  $('server').value = c.server || '';
+  for (const k of ['prev', 'next', 'click', 'hide']) $('k-' + k).value = c.keys[k] || '';
+  $('opacity').value = c.opacity;
+  $('ocr-on').checked = !!c.ocr.enabled;
+  $('threshold').value = c.ocr.threshold; $('thv').textContent = c.ocr.threshold;
+  $('region').textContent = c.ocr.region ? `zone ${c.ocr.region.w}×${c.ocr.region.h} px choisie` : 'aucune zone choisie';
+}
+function collect() {
+  return {
+    server: $('server').value.trim().replace(/\/+$/, ''),
+    keys: { prev: $('k-prev').value.trim(), next: $('k-next').value.trim(), click: $('k-click').value.trim(), hide: $('k-hide').value.trim() },
+    opacity: Number($('opacity').value),
+    ocr: { enabled: $('ocr-on').checked, threshold: Number($('threshold').value) },
+  };
+}
+grimoire.on('config', fill);
+grimoire.on('ocr-debug', (d) => {
+  $('preview').innerHTML = `<img src="${d.raw}"><img src="${d.bin}"><div>Texte lu : <b>${d.text || '—'}</b><br>${d.pos ? `<span class="ok">Coordonnées ${d.pos.x},${d.pos.y}</span>` : '<span class="warn">non reconnues</span>'}${d.accepted ? `<br><small>Position retenue : ${d.accepted.x},${d.accepted.y}</small>` : ''}</div>`;
+});
+$('threshold').oninput = () => { $('thv').textContent = $('threshold').value; grimoire.send('save', collect()); };
+$('ocr-on').onchange = () => grimoire.send('save', collect());
+$('opacity').oninput = () => grimoire.send('save', collect());
+$('save').onclick = () => { grimoire.send('save', collect()); $('save').textContent = 'Enregistré ✓'; setTimeout(() => ($('save').textContent = 'Enregistrer'), 1200); };
+$('reload').onclick = () => grimoire.send('reload');
+$('calib').onclick = () => grimoire.send('calibrate');
+$('test').onclick = async () => {
+  const url = $('server').value.trim().replace(/\/+$/, '');
+  $('test-res').textContent = 'Test…';
+  try {
+    await fetch(url + '/data/meta.json', { cache: 'no-store', mode: 'no-cors' });
+    $('test-res').innerHTML = '<span class="ok">Grimoire joignable ✓ — cliquez sur Enregistrer.</span>';
+  } catch (e) { $('test-res').innerHTML = '<span class="warn">Injoignable : vérifiez l\'adresse et que le Pi est allumé.</span>'; }
+};
+grimoire.send('get');
+</script>
+</body></html>

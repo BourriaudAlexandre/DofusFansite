@@ -96,6 +96,30 @@ sudo ./install.sh --port 8090
 Le conteneur redémarre tout seul avec le Pi (`restart: unless-stopped`) et ne prend que
 quelques Mo de mémoire.
 
+## Overlay de récolte (Windows)
+
+**Grimoire Overlay** est une petite fenêtre toujours au premier plan, posée par-dessus le
+jeu, qui guide un trajet de récolte : carte à atteindre, direction, position des ressources
+sur la carte, mini-plan du trajet. Elle **ne touche pas au client** : ni injection, ni lecture
+de la mémoire ou du réseau. Elle affiche la page `overlay.html` du Grimoire (servie par le Pi).
+
+- Téléchargez `Grimoire-Overlay-win.zip` dans les *Releases* du dépôt GitHub, dézippez-le
+  où vous voulez et lancez `Grimoire Overlay.exe` (Windows peut afficher un avertissement
+  SmartScreen : l'appli n'est pas signée → « Informations complémentaires » → « Exécuter quand même »).
+- Au premier lancement, indiquez l'adresse du Grimoire (ex. `http://192.168.1.20:8080`).
+- Raccourcis par défaut : **F9** étape suivante, **F8** précédente, **F10** clic à travers,
+  **F7** masquer. Modifiables dans les réglages (⚙).
+- **Lecture des coordonnées (optionnel)** : dans les réglages, « Choisir la zone des
+  coordonnées », puis encadrez les chiffres affichés par le jeu (« -22,-48 »). L'overlay
+  capture cette petite zone environ une fois par seconde et la lit (OCR, hors ligne) : l'étape
+  avance toute seule quand vous quittez une carte du trajet, et la direction de la prochaine
+  carte s'affiche si vous vous en écartez. Un aperçu en direct aide à régler le seuil de contraste.
+- Le jeu doit être en mode fenêtré ou plein écran fenêtré.
+- Sur le site, chaque trajet a un lien « Suivre en overlay ↗ » (fenêtre compacte dans le navigateur).
+
+Vérifiez les règles de votre serveur de jeu sur les logiciels tiers. Construire l'appli :
+`cd overlay-app && npm install && npm run dist` (produit `dist/*.zip`).
+
 ## Importer les taux de drop d'abrak.fr
 
 Les drops ne sont pas dans les fichiers du client (ils sont gérés par le serveur) : le site

@@ -1,0 +1,27 @@
+{
+  "name": "grimoire-overlay",
+  "productName": "Grimoire Overlay",
+  "version": "1.0.0",
+  "description": "Fenêtre au premier plan qui guide les trajets de récolte du Grimoire Retro, sans toucher au client du jeu.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win zip --x64"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "fr.grimoire.overlay",
+    "asar": false,
+    "files": ["main.js", "preload.js", "ocr.js", "ui/**", "package.json", "node_modules/**"],
+    "win": { "target": "zip", "signAndEditExecutable": false },
+    "directories": { "output": "dist" }
+  }
+}

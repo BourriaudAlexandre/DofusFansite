@@ -1,0 +1,190 @@
+// Grimoire Overlay : fenêtre au premier plan affichant le guide de récolte du
+// Grimoire Retro (page overlay.html servie par le Pi). Ne touche pas au client du
+// jeu : aucune injection, aucune lecture de mémoire ni du réseau. La seule source
+// d'information optionnelle est une capture d'écran d'une petite zone (coordonnées).
+const { app, BrowserWindow, globalShortcut, ipcMain, desktopCapturer, screen, nativeImage, Menu } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const ocr = require('./ocr');
+
+const SETTINGS = path.join(app.getPath('userData'), 'settings.json');
+const DEFAULTS = {
+  server: '',
+  bounds: { width: 340, height: 640 },
+  opacity: 0.95,
+  keys: { prev: 'F8', next: 'F9', click: 'F10', hide: 'F7' },
+  ocr: { enabled: false, region: null, threshold: 150, interval: 900 },
+};
+let cfg = load();
+let win = null, settingsWin = null, calibWin = null;
+let clickThrough = false;
+
+function load() {
+  try {
+    const c = JSON.parse(fs.readFileSync(SETTINGS, 'utf8'));
+    return { ...DEFAULTS, ...c, keys: { ...DEFAULTS.keys, ...c.keys }, ocr: { ...DEFAULTS.ocr, ...c.ocr } };
+  } catch { return JSON.parse(JSON.stringify(DEFAULTS)); }
+}
+function save() { fs.mkdirSync(path.dirname(SETTINGS), { recursive: true }); fs.writeFileSync(SETTINGS, JSON.stringify(cfg, null, 2)); }
+
+// --- Fenêtre principale ----------------------------------------------------------
+function createOverlay() {
+  win = new BrowserWindow({
+    ...cfg.bounds, minWidth: 260, minHeight: 300,
+    frame: false, transparent: true, alwaysOnTop: true, skipTaskbar: false, resizable: true,
+    title: 'Grimoire Overlay', backgroundColor: '#00000000',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setOpacity(cfg.opacity);
+  const remember = () => { if (!win.isDestroyed()) { cfg.bounds = win.getBounds(); save(); } };
+  win.on('moved', remember); win.on('resized', remember);
+  win.on('closed', () => app.quit());
+  // Les liens externes s'ouvrent dans le navigateur, pas dans l'overlay
+  win.webContents.setWindowOpenHandler(({ url }) => { require('electron').shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('did-fail-load', (_e, code, desc, url) => {
+    if (url.startsWith('file:')) return;
+    win.loadFile(path.join(__dirname, 'ui', 'offline.html'), { query: { server: cfg.server, err: desc } });
+  });
+  loadOverlay();
+}
+
+function loadOverlay() {
+  if (!cfg.server) return win.loadFile(path.join(__dirname, 'ui', 'offline.html'), { query: { server: '', err: '' } });
+  win.loadURL(cfg.server.replace(/\/+$/, '') + '/overlay.html');
+}
+
+function send(ev, data) { if (win && !win.isDestroyed()) win.webContents.send(ev, data); }
+
+function setClickThrough(on) {
+  clickThrough = on;
+  win.setIgnoreMouseEvents(on, { forward: true });
+  send('clickthrough', on);
+}
+
+// --- Raccourcis globaux ------------------------------------------------------------
+function registerKeys() {
+  globalShortcut.unregisterAll();
+  const k = cfg.keys;
+  const reg = (key, fn) => { if (!key) return; try { globalShortcut.register(key, fn); } catch (e) { console.error('raccourci', key, e.message); } };
+  reg(k.next, () => send('hotkey', 'next'));
+  reg(k.prev, () => send('hotkey', 'prev'));
+  reg(k.click, () => setClickThrough(!clickThrough));
+  reg(k.hide, () => (win.isVisible() ? win.hide() : win.showInactive()));
+}
+
+// --- Réglages et calibrage -----------------------------------------------------------
+function openSettings() {
+  if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
+  settingsWin = new BrowserWindow({
+    width: 520, height: 720, title: 'Grimoire Overlay — réglages', autoHideMenuBar: true, alwaysOnTop: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
+  });
+  settingsWin.loadFile(path.join(__dirname, 'ui', 'settings.html'));
+}
+
+function openCalibration() {
+  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  calibWin = new BrowserWindow({
+    ...d.bounds, frame: false, transparent: true, alwaysOnTop: true, skipTaskbar: true, fullscreen: false, resizable: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
+  });
+  calibWin.setAlwaysOnTop(true, 'screen-saver');
+  calibWin.loadFile(path.join(__dirname, 'ui', 'calibrate.html'));
+  calibWin.displayId = d.id;
+}
+
+const fromSettings = (e) => settingsWin && !settingsWin.isDestroyed() && e.sender === settingsWin.webContents;
+const fromCalib = (e) => calibWin && !calibWin.isDestroyed() && e.sender === calibWin.webContents;
+
+ipcMain.on('cmd', (e, cmd, arg) => {
+  if (win && e.sender === win.webContents) {
+    if (cmd === 'settings') openSettings();
+    if (cmd === 'hide') win.hide();
+    if (cmd === 'clickthrough') setClickThrough(!clickThrough);
+    return;
+  }
+  if (fromCalib(e)) {
+    if (cmd === 'region' && arg) { cfg.ocr.region = { displayId: calibWin.displayId, ...arg }; cfg.ocr.enabled = true; save(); }
+    calibWin.close(); calibWin = null;
+    if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('config', cfg);
+    return;
+  }
+  if (fromSettings(e)) {
+    if (cmd === 'save') {
+      const reloadPage = arg.server !== cfg.server;
+      cfg = { ...cfg, ...arg, keys: { ...cfg.keys, ...arg.keys }, ocr: { ...cfg.ocr, ...arg.ocr } };
+      save(); registerKeys(); win.setOpacity(cfg.opacity);
+      if (reloadPage) loadOverlay();
+      settingsWin.webContents.send('config', cfg);
+    }
+    if (cmd === 'calibrate') openCalibration();
+    if (cmd === 'reload') loadOverlay();
+    if (cmd === 'get') settingsWin.webContents.send('config', cfg);
+  }
+});
+// La page « hors ligne » (fichier local) peut ouvrir les réglages
+ipcMain.on('offline', (e, cmd) => { if (win && e.sender === win.webContents && cmd === 'settings') openSettings(); });
+
+// --- Lecture des coordonnées ------------------------------------------------------------
+let busy = false, accepted = null, candidate = null, candCount = 0;
+
+async function captureRegion() {
+  const r = cfg.ocr.region;
+  const d = screen.getAllDisplays().find((x) => x.id === r.displayId) || screen.getPrimaryDisplay();
+  const sf = d.scaleFactor;
+  const size = { width: Math.round(d.size.width * sf), height: Math.round(d.size.height * sf) };
+  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+  const src = sources.find((s) => String(s.display_id) === String(d.id)) || sources[0];
+  if (!src) throw new Error('écran introuvable');
+  const crop = src.thumbnail.crop({ x: Math.round(r.x * sf), y: Math.round(r.y * sf), width: Math.max(4, Math.round(r.w * sf)), height: Math.max(4, Math.round(r.h * sf)) });
+  const scale = Math.max(1, Math.min(6, Math.round(120 / crop.getSize().height * 2) / 2 || 3));
+  const big = crop.resize({ width: Math.round(crop.getSize().width * scale), quality: 'best' });
+  const { width, height } = big.getSize();
+  const bin = ocr.binarize(big.toBitmap(), width, height, cfg.ocr.threshold);
+  return { raw: crop, png: nativeImage.createFromBitmap(bin.buf, { width: bin.w, height: bin.h }).toPNG() };
+}
+
+// Filtre de cohérence : une carte voisine de la position connue est acceptée tout de
+// suite ; un « saut » (zaap, potion, erreur de lecture) doit être lu 3 fois de suite.
+function plausible(p) {
+  if (candidate && candidate.x === p.x && candidate.y === p.y) candCount++; else { candidate = p; candCount = 1; }
+  const near = accepted && Math.abs(accepted.x - p.x) + Math.abs(accepted.y - p.y) <= 1;
+  if ((near && candCount >= 1) || candCount >= 3) { accepted = p; return true; }
+  return false;
+}
+
+async function tick() {
+  if (busy || !cfg.ocr.enabled || !cfg.ocr.region) return;
+  busy = true;
+  try {
+    const { raw, png } = await captureRegion();
+    const { text, pos } = await ocr.read(png, app.getPath('userData'));
+    const ok = !!pos;
+    if (pos && plausible(pos)) send('pos', accepted);
+    send('ocr', { enabled: true, ok, text });
+    if (settingsWin && !settingsWin.isDestroyed()) {
+      settingsWin.webContents.send('ocr-debug', { raw: raw.toDataURL(), bin: 'data:image/png;base64,' + png.toString('base64'), text, pos, accepted });
+    }
+  } catch (e) {
+    send('ocr', { enabled: true, ok: false, text: 'erreur : ' + e.message });
+  } finally { busy = false; }
+}
+
+let timer = null;
+function startOcrLoop() {
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (!cfg.ocr.enabled || !cfg.ocr.region) { send('ocr', { enabled: false }); return; }
+    tick();
+  }, Math.max(400, cfg.ocr.interval));
+}
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
+  createOverlay();
+  registerKeys();
+  startOcrLoop();
+  if (!cfg.server) openSettings();
+});
+app.on('will-quit', () => globalShortcut.unregisterAll());
