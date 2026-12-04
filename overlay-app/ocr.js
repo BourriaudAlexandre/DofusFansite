@@ -53,10 +53,14 @@ function binarize(bgra, w, h, threshold = 150, pad = 12, mode = 'outline', scale
     // Le blanc pur ne compte qu'en quantité (≈ 3 pixels du jeu) : l'agrandissement crée
     // de fins liserés très clairs le long des contours, qu'il ne faut pas prendre pour du texte.
     const keep = keepSeeded(cand, seed, w, h, Math.round(2 * scale * scale), Math.round(3 * scale * scale));
+    cleanLine(keep, w, h);
     text = (i) => keep[i];
   } else {
     const textIsBright = bright < n / 2;
-    text = (i) => (textIsBright ? lum[i] > threshold : lum[i] <= threshold);
+    const m = new Uint8Array(n);
+    for (let i = 0; i < n; i++) m[i] = (textIsBright ? lum[i] > threshold : lum[i] <= threshold) ? 1 : 0;
+    cleanLine(m, w, h);
+    text = (i) => m[i];
   }
   // Marge blanche autour du texte : Tesseract lit bien mieux un texte qui ne touche pas les bords.
   const W = w + 2 * pad, H = h + 2 * pad;
@@ -108,6 +112,46 @@ function keepSeeded(m, seed, w, h, minArea, minPure = 1) {
       }
     }
     if ((enclosed || pure >= minPure) && comp.length >= minArea) for (const i of comp) out[i] = 1;
+  }
+  return out;
+}
+
+// Ne garde que la ligne de texte : les chiffres ont tous à peu près la même hauteur et
+// sont alignés. On estime cette bande à partir des plus grosses formes, puis on efface
+// ce qui la déborde (branche, flocon au-dessus d'un chiffre), les formes hors de la bande
+// et les formes bien trop hautes (bord d'un objet du décor, cadre).
+function cleanLine(m, w, h) {
+  const comps = components(m, w, h);
+  if (!comps.length) return;
+  const maxArea = Math.max(...comps.map((c) => c.px.length));
+  const big = comps.filter((c) => c.px.length >= maxArea * 0.2 && c.y1 - c.y0 < h * 0.98);
+  if (!big.length) return;
+  const med = (a) => a.slice().sort((p, q) => p - q)[a.length >> 1];
+  const hm = med(big.map((c) => c.y1 - c.y0 + 1));
+  const cy = med(big.map((c) => (c.y0 + c.y1) / 2));
+  const top = Math.floor(cy - 0.62 * hm), bot = Math.ceil(cy + 0.62 * hm);
+  for (const c of comps) {
+    const tall = c.y1 - c.y0 + 1 > 1.45 * hm;
+    const outside = c.y1 < top || c.y0 > bot;
+    if (tall || outside) for (const i of c.px) m[i] = 0;
+  }
+  for (let y = 0; y < h; y++) if (y < top || y > bot) m.fill(0, y * w, y * w + w);
+}
+
+function components(m, w, h) {
+  const seen = new Uint8Array(m.length), stack = [], out = [];
+  for (let s = 0; s < m.length; s++) {
+    if (!m[s] || seen[s]) continue;
+    const px = []; let y0 = h, y1 = 0; stack.push(s); seen[s] = 1;
+    while (stack.length) {
+      const i = stack.pop(); px.push(i);
+      const x = i % w, y = (i / w) | 0;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
+        if (j >= 0 && m[j] && !seen[j]) { seen[j] = 1; stack.push(j); }
+      }
+    }
+    out.push({ px, y0, y1 });
   }
   return out;
 }

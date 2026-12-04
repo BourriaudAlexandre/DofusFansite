@@ -62,7 +62,7 @@ function collect() {
 }
 grimoire.on('config', fill);
 grimoire.on('ocr-debug', (d) => {
-  $('preview').innerHTML = `<img src="${d.raw}"><img src="${d.bin}"><div>Texte lu : <b>${d.text || '—'}</b><br>${d.pos ? `<span class="ok">Coordonnées ${d.pos.x},${d.pos.y}</span>` : '<span class="warn">non reconnues</span>'}${d.accepted ? `<br><small>Position retenue : ${d.accepted.x},${d.accepted.y}</small>` : ''}</div>`;
+  $('preview').innerHTML = `<img src="${d.raw}"><img src="${d.bin}"><div>Texte lu : <b>${d.text || '—'}</b><br>${d.pos ? `<span class="ok">Coordonnées ${d.pos.x},${d.pos.y}</span>` : '<span class="warn">non reconnues</span>'}${d.note ? `<br><small>${d.note}</small>` : ''}${d.accepted ? `<br><small>Position retenue : ${d.accepted.x},${d.accepted.y}</small>` : ''}</div>`;
 });
 $('threshold').oninput = () => { $('thv').textContent = $('threshold').value; grimoire.send('save', collect()); };
 $('ocr-on').onchange = () => grimoire.send('save', collect());
