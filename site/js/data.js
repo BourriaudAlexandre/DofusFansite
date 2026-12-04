@@ -1,0 +1,102 @@
+// Chargement des données Retro et petites fonctions utilitaires partagées.
+
+export const DB = {};
+
+async function json(name, optional = false) {
+  const r = await fetch(`data/${name}`);
+  if (!r.ok) {
+    if (optional) return null;
+    throw new Error(`data/${name} : ${r.status}`);
+  }
+  return r.json();
+}
+
+export async function loadAll() {
+  const names = ["items", "types", "sets", "recipes", "usedin", "jobs", "skills",
+    "monsters", "races", "resources", "world", "meta"];
+  const res = await Promise.all(names.map((n) => json(`${n}.json`)));
+  names.forEach((n, i) => (DB[n] = res[i]));
+  DB.drops = (await json("drops.json", true)) || null;
+
+  DB.item = new Map(DB.items.map((it) => [it.id, it]));
+  DB.monster = new Map(DB.monsters.map((m) => [m.id, m]));
+  // Objet récolté -> types de ressources (ex. Bois d'Érable -> Érable)
+  DB.harvestOf = new Map();
+  for (const [io, r] of Object.entries(DB.resources)) {
+    if (!r.maps) continue;
+    if (!DB.harvestOf.has(r.i)) DB.harvestOf.set(r.i, []);
+    DB.harvestOf.get(r.i).push(Number(io));
+  }
+  // Objet -> monstres qui le lâchent (si un fichier de drops a été importé)
+  DB.droppedBy = new Map();
+  if (DB.drops) {
+    for (const [mid, list] of Object.entries(DB.drops.monsters || {})) {
+      for (const d of list) {
+        if (!DB.droppedBy.has(d.i)) DB.droppedBy.set(d.i, []);
+        DB.droppedBy.get(d.i).push({ ...d, m: Number(mid) });
+      }
+    }
+  }
+}
+
+export const CATEGORIES = [
+  { k: "chapeaux", n: "Chapeaux", c: [10] },
+  { k: "capes", n: "Capes", c: [11] },
+  { k: "amulettes", n: "Amulettes", c: [1] },
+  { k: "anneaux", n: "Anneaux", c: [3] },
+  { k: "ceintures", n: "Ceintures", c: [4] },
+  { k: "bottes", n: "Bottes", c: [5] },
+  { k: "armes", n: "Armes", c: [2] },
+  { k: "boucliers", n: "Boucliers", c: [7] },
+  { k: "familiers", n: "Familiers", c: [12] },
+  { k: "dofus", n: "Dofus", c: [13] },
+  { k: "ressources", n: "Ressources", c: [9] },
+  { k: "consommables", n: "Consommables", c: [6, 16, 26] },
+  { k: "autres", n: "Autres", c: [8, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25] },
+];
+export const EQUIP_CATS = new Set([1, 2, 3, 4, 5, 7, 10, 11, 12, 13]);
+
+export const typeName = (t) => DB.types[t]?.n ?? "?";
+export const typeCat = (t) => DB.types[t]?.c;
+export const jobName = (j) => DB.jobs[j]?.n ?? "—";
+
+// Nombre de cases d'ingrédients -> niveau de métier requis (règle Retro)
+export function craftLevel(nIngredients) {
+  if (nIngredients <= 2) return 1;
+  return { 3: 10, 4: 20, 5: 40, 6: 60, 7: 80, 8: 100 }[nIngredients] ?? 100;
+}
+
+const clean = (n) => String(n ?? "?").replace(/^\/\/+/, "").trim();
+export function zoneName(sa) {
+  const s = DB.world.sa[sa];
+  if (!s) return "?";
+  const a = DB.world.a[s.a];
+  return a && clean(a.n) !== clean(s.n) ? `${clean(a.n)} — ${clean(s.n)}` : clean(s.n);
+}
+
+export const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+export function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+export const fmt = (n) => Number(n || 0).toLocaleString("fr-FR");
+
+export function itemLink(id, extra = "") {
+  const it = DB.item.get(id);
+  if (!it) return `<span class="muted">Objet #${id}</span>`;
+  return `<a href="#/objet/${id}">${esc(it.n)}</a>${extra}`;
+}
+
+export function monsterLink(id) {
+  const m = DB.monster.get(id);
+  return m ? `<a href="#/monstre/${id}">${esc(m.n)}</a>` : `Monstre #${id}`;
+}
+
+export function toast(msg) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 1800);
+}

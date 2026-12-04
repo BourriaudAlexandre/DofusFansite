@@ -1,0 +1,130 @@
+# Grimoire Retro — fansite Dofus Retro (1.29)
+
+Encyclopédie et outils pour **Dofus Retro uniquement** (pas Dofus 2 / Dofus 3) :
+
+- **Encyclopédie** : objets (chapeaux, capes, amulettes, anneaux, ceintures, bottes, armes,
+  boucliers, familiers, Dofus, ressources, consommables…), recettes, monstres et panoplies ;
+- **Atelier** : ajoutez des objets à fabriquer, cochez ou saisissez les ressources que vous
+  possédez, indiquez des prix : le site fait le bilan de ce qu'il reste à acheter ou récolter
+  (avec possibilité de « développer » les ingrédients fabricables : planches, alliages…).
+  L'atelier est enregistré dans le navigateur ;
+- **Récolte** : choisissez une ressource (Érable, Fer, Blé, poissons…) et le site propose les
+  trajets les plus rentables, avec les coordonnées, une mini-carte du monde et la position
+  exacte de chaque ressource sur la carte.
+
+Le site tourne dans un conteneur Docker (nginx), comme Home Assistant, et vise le Raspberry Pi 5.
+
+## D'où viennent les données ?
+
+Toutes les données viennent des **fichiers officiels du client Dofus Retro**, publiés par
+Ankama sur son CDN :
+
+| Donnée | Source |
+| --- | --- |
+| Objets, effets, panoplies, recettes, métiers, monstres, zones | fichiers « lang » du client Retro (`dofusretro.cdn.ankama.com/lang/swf/*.swf`) |
+| Position des ressources | les ~9 000 fichiers de cartes du client Retro (`dofusretro.cdn.ankama.com/maps/*.swf`) |
+| Liste des cartes | manifeste du client Retro sur le CDN du launcher Ankama |
+| Taux de drop | **abrak.fr** (import facultatif, voir plus bas) |
+
+Les fichiers de cartes de Retro sont chiffrés : la clé de chaque carte est normalement
+envoyée par le serveur de jeu. `tools/crack3.py` retrouve ces clés en s'appuyant sur la
+structure connue des données de cellules ; on n'utilise donc aucune base de données
+d'émulateur. Environ 300 cartes récentes, présentes seulement dans le client et pas sur le
+CDN, ne sont pas couvertes.
+
+Les données générées sont déjà dans `site/data/` : rien à télécharger sur le Raspberry Pi.
+
+## Installation sur le Raspberry Pi 5
+
+Prérequis : Raspberry Pi OS 64 bits. Si Docker est déjà installé (par exemple pour Home
+Assistant), le script le réutilise ; sinon il l'installe.
+
+```bash
+git clone https://github.com/BourriaudAlexandre/DofusFansite.git
+```
+
+```bash
+cd DofusFansite
+```
+
+```bash
+sudo ./install.sh
+```
+
+Le site est alors disponible sur `http://<ip-du-pi>:8080`. Pour un autre port :
+
+```bash
+sudo ./install.sh --port 8090
+```
+
+| Action | Commande (dans le dossier du dépôt) |
+| --- | --- |
+| Voir l'état | `docker compose ps` |
+| Voir les journaux | `docker compose logs -f grimoire` |
+| Mettre à jour | `git pull && sudo ./install.sh` |
+| Arrêter | `docker compose down` |
+
+Le conteneur redémarre tout seul avec le Pi (`restart: unless-stopped`) et ne prend que
+quelques Mo de mémoire.
+
+## Importer les taux de drop d'abrak.fr
+
+Les drops ne sont pas dans les fichiers du client (ils sont gérés par le serveur) : le site
+utilise les chiffres de l'encyclopédie d'abrak.fr. abrak.fr bloque les serveurs cloud et
+les VPN : lancez l'import **depuis chez vous**, par exemple sur le Pi :
+
+```bash
+python3 tools/import_abrak_drops.py probe
+```
+
+```bash
+python3 tools/import_abrak_drops.py convert
+```
+
+```bash
+sudo ./install.sh
+```
+
+La première commande enregistre les réponses brutes dans `raw/abrak/`, la deuxième produit
+`site/data/drops.json`, la troisième reconstruit le conteneur. Les taux apparaissent alors
+sur les fiches des monstres et des objets (« Lâché par »).
+
+Le format exact de l'API d'abrak.fr n'a pas pu être vérifié (elle refuse les accès depuis
+l'environnement de développement) : si `convert` ne reconnaît rien, envoyez un fichier de
+`raw/abrak/` pour adapter le script.
+
+## Régénérer les données (facultatif, sur un PC)
+
+```bash
+python3 tools/fetch_lang.py raw/lang
+```
+
+```bash
+python3 tools/fetch_maps.py raw/maps
+```
+
+```bash
+python3 tools/extract_maps.py raw/maps raw/maps_meta.json
+```
+
+```bash
+python3 tools/crack3.py raw/maps_meta.json raw/maps_plain.json
+```
+
+```bash
+python3 tools/build_data.py raw site/data
+```
+
+Le déchiffrement des cartes prend une dizaine de minutes sur 4 cœurs.
+
+## Organisation
+
+```
+site/              le site (HTML/CSS/JS sans dépendance) et ses données JSON
+  data/maps/       détail des cartes qui contiennent des ressources
+tools/             scripts d'extraction des fichiers officiels Retro
+docker/nginx.conf  configuration du serveur web
+Dockerfile, docker-compose.yml, install.sh
+```
+
+Fansite non officiel. Dofus et Dofus Retro sont des marques d'Ankama Games.

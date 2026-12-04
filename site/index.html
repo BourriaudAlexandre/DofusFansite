@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grimoire Retro — fansite Dofus Retro 1.29</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥚</text></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">Grimoire <span>Retro</span></a>
+  <nav>
+    <a href="#/objets" data-nav="objets">Objets</a>
+    <a href="#/recettes" data-nav="recettes">Recettes</a>
+    <a href="#/monstres" data-nav="monstres">Monstres</a>
+    <a href="#/panoplies" data-nav="panoplies">Panoplies</a>
+    <a href="#/ressources" data-nav="ressources">Récolte</a>
+    <a href="#/atelier" data-nav="atelier">Atelier <b id="atelier-count"></b></a>
+  </nav>
+  <input id="global-search" type="search" placeholder="Rechercher un objet, un monstre…" autocomplete="off">
+  <div id="search-results" class="dropdown" hidden></div>
+</header>
+<main id="app"><p class="loading">Chargement des données Retro…</p></main>
+<footer>
+  Données extraites des fichiers officiels du client <strong>Dofus Retro 1.29</strong> (CDN Ankama).
+  Fansite non officiel : Dofus est une marque d'Ankama Games.
+  <span id="data-version"></span>
+</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
