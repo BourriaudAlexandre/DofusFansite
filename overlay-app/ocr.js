@@ -31,23 +31,28 @@ function binarize(bgra, w, h, threshold = 150, pad = 12, mode = 'outline', scale
   }
   let text;
   if (mode === 'outline') {
-    const white = new Uint8Array(n), dark = new Uint8Array(n);
+    const white = new Uint8Array(n), dark = new Uint8Array(n), pure = new Uint8Array(n);
     const minWhite = Math.max(threshold, 120);
     for (let i = 0; i < n; i++) {
       const b = bgra[i * 4], g = bgra[i * 4 + 1], r = bgra[i * 4 + 2];
       const mn = Math.min(r, g, b), mx = Math.max(r, g, b);
       white[i] = mn >= minWhite && mx - mn <= 60 ? 1 : 0;
       dark[i] = mx < 90 ? 1 : 0;
+      // Le texte du jeu est d'un blanc pur ; les reflets du décor sont rarement aussi neutres
+      pure[i] = mn >= 232 && mx - mn <= 30 ? 1 : 0;
     }
     // Un pixel de chiffre est cerné de sombre des deux côtés (gauche ET droite, ou haut
     // ET bas) ; une traînée claire du décor ne touche le contour que d'un côté.
     // On garde chaque forme blanche (proche d'un contour) qui contient au moins un pixel
-    // ainsi cerné : les chiffres restent entiers, les traînées isolées disparaissent.
+    // ainsi cerné, ou d'un blanc pur (le « - » n'a qu'une ombre en dessous) : les chiffres
+    // restent entiers, les traînées du décor disparaissent.
     const near = dilate(dark, w, h, Math.max(2, Math.round(2.5 * scale)));
     const enclosed = enclosedBy(dark, w, h, Math.max(3, Math.round(4 * scale)));
     const cand = new Uint8Array(n), seed = new Uint8Array(n);
-    for (let i = 0; i < n; i++) { cand[i] = white[i] && near[i] ? 1 : 0; seed[i] = cand[i] && enclosed[i] ? 1 : 0; }
-    const keep = keepSeeded(cand, seed, w, h, Math.round(2 * scale * scale));
+    for (let i = 0; i < n; i++) { cand[i] = white[i] && near[i] ? 1 : 0; seed[i] = !cand[i] ? 0 : enclosed[i] ? 2 : pure[i] ? 1 : 0; }
+    // Le blanc pur ne compte qu'en quantité (≈ 3 pixels du jeu) : l'agrandissement crée
+    // de fins liserés très clairs le long des contours, qu'il ne faut pas prendre pour du texte.
+    const keep = keepSeeded(cand, seed, w, h, Math.round(2 * scale * scale), Math.round(3 * scale * scale));
     text = (i) => keep[i];
   } else {
     const textIsBright = bright < n / 2;
@@ -87,21 +92,22 @@ function enclosedBy(m, w, h, r) {
   return out;
 }
 
-// Garde les composantes connexes de m qui contiennent un pixel de seed et font au
-// moins minArea pixels.
-function keepSeeded(m, seed, w, h, minArea) {
+// Garde les composantes connexes de m d'au moins minArea pixels qui contiennent un
+// pixel cerné (seed = 2) ou au moins minPure pixels de blanc pur (seed = 1).
+function keepSeeded(m, seed, w, h, minArea, minPure = 1) {
   const out = new Uint8Array(m.length), seen = new Uint8Array(m.length), stack = [];
   for (let s = 0; s < m.length; s++) {
     if (!m[s] || seen[s]) continue;
-    const comp = []; let seeded = false; stack.push(s); seen[s] = 1;
+    const comp = []; let enclosed = false, pure = 0; stack.push(s); seen[s] = 1;
     while (stack.length) {
-      const i = stack.pop(); comp.push(i); if (seed[i]) seeded = true;
+      const i = stack.pop(); comp.push(i);
+      if (seed[i] === 2) enclosed = true; else if (seed[i] === 1) pure++;
       const x = i % w, y = (i / w) | 0;
       for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
         if (j >= 0 && m[j] && !seen[j]) { seen[j] = 1; stack.push(j); }
       }
     }
-    if (seeded && comp.length >= minArea) for (const i of comp) out[i] = 1;
+    if ((enclosed || pure >= minPure) && comp.length >= minArea) for (const i of comp) out[i] = 1;
   }
   return out;
 }
