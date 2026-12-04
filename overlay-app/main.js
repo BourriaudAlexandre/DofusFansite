@@ -249,7 +249,9 @@ function startOcrLoop() {
   }, Math.max(400, cfg.ocr.interval));
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // Pages du Grimoire toujours fraîches (sinon une ancienne version peut rester en cache)
+  try { await require('electron').session.defaultSession.clearCache(); } catch {}
   Menu.setApplicationMenu(null);
   createOverlay();
   syncMonsters();
