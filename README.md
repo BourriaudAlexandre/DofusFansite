@@ -103,7 +103,7 @@ jeu, qui guide un trajet de récolte : carte à atteindre, direction, position d
 sur la carte, mini-plan du trajet. Elle **ne touche pas au client** : ni injection, ni lecture
 de la mémoire ou du réseau. Elle affiche la page `overlay.html` du Grimoire (servie par le Pi).
 
-- Téléchargez `Grimoire-Overlay-win.zip` dans les *Releases* du dépôt GitHub, dézippez-le
+- Récupérez `Grimoire-Overlay-win.zip` (ou construisez-le, voir plus bas), dézippez-le
   où vous voulez et lancez `Grimoire Overlay.exe` (Windows peut afficher un avertissement
   SmartScreen : l'appli n'est pas signée → « Informations complémentaires » → « Exécuter quand même »).
 - Au premier lancement, indiquez l'adresse du Grimoire (ex. `http://192.168.1.20:8080`).
@@ -117,8 +117,11 @@ de la mémoire ou du réseau. Elle affiche la page `overlay.html` du Grimoire (s
 - Le jeu doit être en mode fenêtré ou plein écran fenêtré.
 - Sur le site, chaque trajet a un lien « Suivre en overlay ↗ » (fenêtre compacte dans le navigateur).
 
-Vérifiez les règles de votre serveur de jeu sur les logiciels tiers. Construire l'appli :
-`cd overlay-app && npm install && npm run dist` (produit `dist/*.zip`).
+Vérifiez les règles de votre serveur de jeu sur les logiciels tiers.
+
+Sans zip, sur le PC Windows avec [Node.js](https://nodejs.org) installé : `cd overlay-app`,
+`npm install`, puis `npm start` pour lancer l'overlay, ou `npm run dist` pour produire
+`dist/*.zip`.
 
 ## Importer les taux de drop d'abrak.fr
 
